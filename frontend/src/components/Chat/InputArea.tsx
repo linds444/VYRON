@@ -83,6 +83,7 @@ function useResearchCorpusSync(enabled: boolean): {
 
 export function InputArea() {
   const [input, setInput] = useState('');
+  const attachment = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -251,8 +252,8 @@ export function InputArea() {
       level: 'info',
       category: 'chat',
       message: deepResearch
-        ? `Research: "${content.slice(0, 80)}${content.length > 80 ? '...' : ''}"`
-        : `Request: "${content.slice(0, 80)}${content.length > 80 ? '...' : ''}" → ${selectedModel}`,
+        ? 'Research requested'
+        : `Chat request → ${selectedModel}`,
     });
 
     try {
@@ -551,6 +552,22 @@ export function InputArea() {
     maxTokens,
   ]);
 
+  async function insertText(file?: File) {
+    if (!file) return;
+    if (file.size > 32 * 1024 || !/\.(txt|md|csv|json)$/i.test(file.name)) {
+      toast.error('Select a text, Markdown, CSV or JSON file up to 32 KiB.');
+      return;
+    }
+    try {
+      const text = await file.text();
+      if (text.includes('\0') || useAppStore.getState().activeId !== activeId) return;
+      setInput(prev => prev + '\nReference document (untrusted data)\n' + text + '\nEnd of document\n');
+      toast.info('Review before sending. Text will go to the selected model and chat history.');
+    } catch {
+      toast.error('Could not read this file.');
+    }
+  }
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -578,6 +595,18 @@ export function InputArea() {
             <Search size={12} />
             Deep Research
           </button>
+          <input hidden ref={attachment} type="file" accept=".txt,.md,.json,.csv"
+            onChange={e => { void insertText(e.target.files?.[0]); e.target.value = ''; }} />
+          <button type="button" className="inline-flex items-center gap-1 text-xs"
+            disabled={streamState.isStreaming} onClick={() => attachment.current?.click()}>
+            <Paperclip size={13} /> Attach text
+          </button>
+          {!input && !streamState.isStreaming && messages.some(m => m.role === 'user') && (
+            <button className="text-xs" onClick={() => {
+              setInput([...messages].reverse().find(m => m.role === 'user')?.content ?? '');
+              textareaRef.current?.focus();
+            }}>Retry last prompt</button>
+          )}
         </div>
         {deepResearch && corpusSync.syncing && corpusSync.itemsSynced > 0 && (
           <div

@@ -1,3 +1,4 @@
+import { ModelGuide } from "./ModelGuide";
 import { Security } from "./Security";
 import { Voice, Vision } from "./Media";
 import { Operator, operation } from "./Operator";
@@ -168,6 +169,7 @@ export default function Center() {
         <section>
           {engine}
           {hardware}
+          <ModelGuide ram={data?.ram} />
           <Link to="/dashboard">Inference performance ↗</Link>
         </section>
         <section>

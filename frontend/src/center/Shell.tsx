@@ -1,5 +1,5 @@
 import { OperatorStatus, stopNative } from "./Operator";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import {
   LayoutDashboard,
@@ -133,7 +133,8 @@ export function Layout() {
             onClick={() => useAppStore.getState().setCommandPaletteOpen(true)}
           >
             <Search size={15} />
-            Search models and commands<kbd>{navigator.platform.includes("Mac") ? "⌘" : "Ctrl"} K</kbd>
+            Search models and commands
+            <kbd>{navigator.platform.includes("Mac") ? "⌘" : "Ctrl"} K</kbd>
           </button>
           {streaming && (
             <button onClick={() => navigate("/chat")}>Generating…</button>
@@ -150,7 +151,9 @@ export function Layout() {
           </button>
         </header>
         <div className="content">
-          <Outlet />
+          <Suspense fallback={<p role="status">Loading…</p>}>
+            <Outlet />
+          </Suspense>
         </div>
       </main>
     </div>

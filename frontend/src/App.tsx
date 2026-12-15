@@ -2,13 +2,9 @@ import { lazy, Suspense } from 'react';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { Routes, Route } from 'react-router';
 import { Layout } from './center/Shell';
-import { ChatPage } from './pages/ChatPage';
-import { DashboardPage } from './pages/DashboardPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { GetStartedPage } from './pages/GetStartedPage';
-import { AgentsPage } from './pages/AgentsPage';
-import { DataSourcesPage } from './pages/DataSourcesPage';
-import { LogsPage } from './pages/LogsPage';
+
+
 import { CommandPalette } from './components/CommandPalette';
 import { SetupScreen } from './components/SetupScreen';
 import { Toaster } from './components/ui/sonner';
@@ -19,6 +15,12 @@ import { UpdateChecker } from './components/Desktop/UpdateChecker';
 import { track, hashId } from './lib/analytics';
 import { offerAnalyticsChoice } from './lib/analytics-invitation';
 
+const ChatPage = lazy(async () => ({ default: (await import('./pages/ChatPage')).ChatPage }));
+const DashboardPage = lazy(async () => ({ default: (await import('./pages/DashboardPage')).DashboardPage }));
+const GetStartedPage = lazy(async () => ({ default: (await import('./pages/GetStartedPage')).GetStartedPage }));
+const AgentsPage = lazy(async () => ({ default: (await import('./pages/AgentsPage')).AgentsPage }));
+const DataSourcesPage = lazy(async () => ({ default: (await import('./pages/DataSourcesPage')).DataSourcesPage }));
+const LogsPage = lazy(async () => ({ default: (await import('./pages/LogsPage')).LogsPage }));
 const Center = lazy(() => import("./center/Center"));
 export default function App() {
   const [setupDone, setSetupDone] = useState(!isTauri());
@@ -184,8 +186,6 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [commandPaletteOpen, setCommandPaletteOpen, toggleSystemPanel]);
-
-
   if (!setupDone) {
     return <SetupScreen onReady={handleSetupReady} />;
   }
