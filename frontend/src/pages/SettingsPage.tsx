@@ -682,7 +682,7 @@ export function SettingsPage() {
             </SettingRow>
           </Section>
 
-          {/* Memory */}
+          <div id="memory-panel" />
           <Section title="Memory">
             <MemoryStatusRow status={memoryStatus} onRetry={() => { void refreshMemoryStatus(); }} />
             <SettingRow label="Use memory context" description="Automatically inject relevant memories into conversations">
