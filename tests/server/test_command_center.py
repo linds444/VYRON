@@ -52,3 +52,28 @@ def test_vision_rejects_remote_models_and_forwards_one_frame(monkeypatch):
     del meta["remote_host"]
     assert send().json() == {"answer": "reply"}
     assert calls[-1][1]["messages"][-1]["images"] == ["/9j/"]
+
+
+def test_inspection_and_source():
+    import pytest
+
+    from openjarvis.server.command_center import scanner
+
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(
+        app,
+        base_url="http://localhost",
+        client=("127.0.0.1", 5000),
+        headers={"x-vyron": "1", "content-type": "text/plain"},
+    )
+    result = client.get("/v1/center/inspection").json()
+    assert result["processes"]
+    assert "cmdline" not in result["processes"][0]
+    if not scanner().is_file():
+        pytest.skip("Optional Ruff unavailable")
+    path = "/v1/center/source"
+    response = client.post(path, content='password = "test-fixture-only"')
+    assert response.json()["findings"][0]["rule"] == "S105"
+    assert "test-fixture-only" not in response.text
+    assert client.post(path, content="x" * 262145).status_code == 413

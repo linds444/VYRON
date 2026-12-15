@@ -1,3 +1,4 @@
+import { Security } from "./Security";
 import { Voice, Vision } from "./Media";
 import { Operator, operation } from "./Operator";
 import { useState, useEffect } from "react";
@@ -157,6 +158,7 @@ export default function Center() {
     </>
   );
   const views: Record<string, React.ReactNode> = {
+    "/security": <Security hardware={hardware} />,
     "/voice": <Voice />,
     "/vision": <Vision />,
     "/operator": <Operator />,

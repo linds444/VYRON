@@ -128,3 +128,102 @@ async def vision(request: Request):
         raise HTTPException(
             503, "Local Ollama vision unavailable for this model"
         ) from None
+
+
+@router.get("/inspection")
+def inspection():
+    """On-demand snapshot only. Do not expose process arguments or environments."""
+    import shutil
+
+    processes = []
+    for p in psutil.process_iter(
+        ["name", "pid", "ppid", "memory_percent", "cpu_percent"]
+    ):
+        processes.append(p.info)
+    sockets = None
+    try:
+        sockets = [
+            {
+                "pid": c.pid,
+                "local": list(c.laddr),
+                "remote": list(c.raddr),
+                "state": c.status,
+            }
+            for c in psutil.net_connections(kind="inet")
+        ][:500]
+    except (psutil.Error, OSError):
+        pass
+    tools = {
+        name: bool(shutil.which(name))
+        for name in (
+            "semgrep",
+            "gitleaks",
+            "trivy",
+            "clamscan",
+            "yara",
+            "osqueryi",
+            "tshark",
+            "nmap",
+        )
+    }
+    tools["ruff"] = scanner().is_file()
+    return {"processes": processes[:500], "connections": sockets, "tools": tools}
+
+
+def scanner():
+    import sys
+
+    return Path(sys.executable).with_name(
+        "ruff.exe" if sys.platform == "win32" else "ruff"
+    )
+
+
+@router.post("/source")
+async def source(request: Request):
+    """Isolated Ruff security rules on bounded stdin, never run project code."""
+    import asyncio
+    import json
+    import subprocess
+
+    if not scanner().is_file():
+        raise HTTPException(503, "Install Ruff in the server Python environment")
+    if request.headers.get("content-type") != "text/plain":
+        raise HTTPException(415)
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > 262144:
+            raise HTTPException(413, "Select a file up to 256 KiB")
+        data.extend(chunk)
+    try:
+        result = await asyncio.to_thread(
+            subprocess.run,
+            [
+                str(scanner()),
+                "check",
+                "--isolated",
+                "--no-cache",
+                "--select",
+                "S",
+                "--output-format",
+                "json",
+                "--stdin-filename",
+                "input.py",
+                "-",
+            ],
+            input=bytes(data),
+            capture_output=True,
+            timeout=8,
+            check=False,
+        )
+        if result.returncode not in (0, 1):
+            raise ValueError
+        findings = json.loads(result.stdout)
+        return {
+            "count": len(findings),
+            "findings": [
+                {"line": f["location"]["row"], "rule": f["code"], "guide": f.get("url")}
+                for f in findings[:100]
+            ],
+        }
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        raise HTTPException(503, "Source check unavailable") from None
