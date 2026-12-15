@@ -55,8 +55,10 @@ export function Vision() {
   }
   useEffect(() => {
     window.addEventListener("vyron-stop", clear);
+    window.addEventListener("pagehide", clear);
     return () => {
       window.removeEventListener("vyron-stop", clear);
+      window.removeEventListener("pagehide", clear);
       clear();
     };
   }, [screen]);

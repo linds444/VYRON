@@ -1,3 +1,5 @@
+import { modules } from "../center/Shell";
+import { Link } from "react-router";
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Search, Cpu, X, Download, Loader2, Trash2, Check, Cloud, Key, Eye, EyeOff } from 'lucide-react';
 import { useAppStore } from '../lib/store';
@@ -322,7 +324,7 @@ export function CommandPalette() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder={tab === 'installed' ? 'Search installed models...' : 'Search models to download...'}
+              placeholder={tab === 'installed' ? 'Search installed models or open a module...' : 'Search models to download...'}
               className="flex-1 bg-transparent outline-none text-sm"
               style={{ color: 'var(--color-text)' }}
             />
@@ -336,6 +338,12 @@ export function CommandPalette() {
           </div>
         )}
 
+        {tab === "installed" && query.trim() && (
+          <div className="flex flex-wrap gap-2 px-4 text-sm" style={{color:"var(--color-accent)"}}>
+            {modules.filter(([,name])=>name.toLowerCase().includes(query.trim().toLowerCase())).map(([path,name])=>
+              <Link className="py-2" key={path} to={"/"+path} onClick={()=>setCommandPaletteOpen(false)}>Open {name} ↗</Link>)}
+          </div>
+        )}
         {/* Status messages */}
         {pullError && (
           <div className="px-4 py-2 text-xs" style={{ color: 'var(--color-error)', background: 'rgba(220,38,38,0.05)' }}>

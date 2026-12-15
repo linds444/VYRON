@@ -27,7 +27,7 @@ import { ApprovalBell } from "../components/ApprovalBell";
 import { ConversationList } from "../components/Sidebar/ConversationList";
 import "./center.css";
 
-const modules = [
+export const modules = [
   ["", "Command Center", LayoutDashboard],
   ["chat", "Chat", MessagesSquare],
   ["operator", "Live Operator", MousePointer2],
@@ -133,7 +133,7 @@ export function Layout() {
             onClick={() => useAppStore.getState().setCommandPaletteOpen(true)}
           >
             <Search size={15} />
-            Search models and commands<kbd>⌘ K</kbd>
+            Search models and commands<kbd>{navigator.platform.includes("Mac") ? "⌘" : "Ctrl"} K</kbd>
           </button>
           {streaming && (
             <button onClick={() => navigate("/chat")}>Generating…</button>

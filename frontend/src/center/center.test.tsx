@@ -1,0 +1,138 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import Center from "./Center";
+import { Vision, Voice } from "./Media";
+import { run, operation, stopNative } from "./Operator";
+import { invoke } from "@tauri-apps/api/core";
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+vi.mock("../lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/api")>()),
+  fetchSpeechHealth: async () => ({
+    backend: "faster-whisper",
+    available: true,
+  }),
+  fetchManagedAgents: async () => [],
+  fetchServerInfo: async () => {
+    throw Error();
+  },
+  apiFetch: async () => {
+    throw Error();
+  },
+}));
+let root: Root;
+const stop = vi.fn();
+const stream = { getVideoTracks: () => [{}], getTracks: () => [{ stop }] };
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  Object.defineProperty(navigator, "mediaDevices", {
+    configurable: true,
+    value: {
+      getUserMedia: vi.fn().mockResolvedValue(stream),
+      enumerateDevices: async () => [],
+    },
+  });
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+});
+afterEach(() => {
+  act(() => root.unmount());
+  document.body.replaceChildren();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+async function click(name: string) {
+  const button = Array.from(document.querySelectorAll("button")).find(
+    (b) => b.textContent === name,
+  );
+  expect(button).toBeTruthy();
+  await act(async () => button!.click());
+}
+it("renders offline without invented utilisation", async () => {
+  await act(async () =>
+    root.render(
+      <MemoryRouter>
+        <Center />
+      </MemoryRouter>,
+    ),
+  );
+  expect(document.body.textContent).toContain("Offline");
+  expect(document.body.textContent).toContain("CPUUnavailable");
+});
+it("requests video only on activation and stops all tracks", async () => {
+  await act(async () =>
+    root.render(
+      <MemoryRouter>
+        <Vision />
+      </MemoryRouter>,
+    ),
+  );
+  expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+  await click("Start camera");
+  expect(document.body.textContent).toContain("Capture active");
+  act(() => {
+    window.dispatchEvent(new Event("vyron-stop"));
+  });
+  expect(stop).toHaveBeenCalledOnce();
+  expect(document.body.textContent).toContain("Capture off");
+});
+it("drops late camera grants after cancellation", async () => {
+  let grant!: () => void;
+  vi.mocked(navigator.mediaDevices.getUserMedia).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        grant = () => resolve(stream as unknown as MediaStream);
+      }),
+  );
+  await act(async () =>
+    root.render(
+      <MemoryRouter>
+        <Vision />
+      </MemoryRouter>,
+    ),
+  );
+  await click("Start camera");
+  await act(async () => {
+    window.dispatchEvent(new Event("vyron-stop"));
+    grant();
+  });
+  expect(stop).toHaveBeenCalledOnce();
+  expect(document.body.textContent).toContain("Capture off");
+});
+it("stops the recorder without transmitting on emergency stop", async () => {
+  const halt = vi.fn();
+  vi.stubGlobal(
+    "MediaRecorder",
+    class {
+      state = "recording";
+      start() {}
+      stop = halt;
+    },
+  );
+  await act(async () =>
+    root.render(
+      <MemoryRouter>
+        <Voice />
+      </MemoryRouter>,
+    ),
+  );
+  await click("Record");
+  act(() => {
+    window.dispatchEvent(new Event("vyron-stop"));
+  });
+  expect(halt).toHaveBeenCalledOnce();
+  expect(stop).toHaveBeenCalledOnce();
+});
+it("records native denial without window data and supports cancellation", async () => {
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
+  vi.mocked(invoke)
+    .mockRejectedValueOnce("Denied")
+    .mockResolvedValueOnce(undefined);
+  await run("window.list");
+  expect(operation.getState().audit[0]).toContain("Denied");
+  expect(operation.getState().result).toBeUndefined();
+  stopNative();
+  expect(invoke).toHaveBeenLastCalledWith("stop_operator");
+});

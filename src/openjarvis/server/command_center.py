@@ -227,3 +227,18 @@ async def source(request: Request):
         }
     except (OSError, subprocess.TimeoutExpired, ValueError):
         raise HTTPException(503, "Source check unavailable") from None
+
+
+def standalone():
+    """Local development service for machines without a running inference engine."""
+    from fastapi import FastAPI
+
+    app = FastAPI(title="VYRON local diagnostics", docs_url=None, redoc_url=None)
+    app.include_router(router)
+    return app
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(standalone(), host="127.0.0.1", port=8000, access_log=False)
