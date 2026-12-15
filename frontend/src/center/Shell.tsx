@@ -1,3 +1,4 @@
+import { OperatorStatus, stopNative } from "./Operator";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import {
@@ -43,6 +44,7 @@ const modules = [
   ["settings", "Settings", Settings],
 ] as const;
 export function stopAll() {
+  stopNative();
   window.dispatchEvent(new Event("vyron-stop"));
   useTtsStore.getState().stop();
   window.speechSynthesis?.cancel();
@@ -121,6 +123,7 @@ export function Layout() {
         </NavLink>
       </aside>
       <main>
+        <OperatorStatus stop={stopAll} />
         <header className="bar">
           <button aria-label="Toggle navigation" onClick={toggle}>
             <PanelLeft size={18} />

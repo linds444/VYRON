@@ -220,6 +220,8 @@ export function InputArea() {
 
     const controller = new AbortController();
     abortRef.current = controller;
+    const emergencyStop = () => controller.abort();
+    window.addEventListener("vyron-stop", emergencyStop);
 
     let accumulatedContent = '';
     let usage: TokenUsage | undefined;
@@ -473,6 +475,7 @@ export function InputArea() {
       // numbers don't get stuck on the last sample.
       useAppStore.getState().setLiveEnergy(null);
     } finally {
+      window.removeEventListener("vyron-stop", emergencyStop);
       if (!accumulatedContent) {
         accumulatedContent = 'No response was generated. Please try again.';
       }

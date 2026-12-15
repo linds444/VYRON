@@ -1,3 +1,4 @@
+import { Operator, operation } from "./Operator";
 import { useState, useEffect } from "react";
 import { useLocation, Link } from "react-router";
 import {
@@ -39,6 +40,7 @@ interface Metrics {
 }
 export default function Center() {
   const path = useLocation().pathname;
+  const pending = operation((s) => s.pending);
   const [data, set] = useState<Metrics>();
   const [agents, setAgents] = useState<ManagedAgent[]>();
   const [connected, connect] = useState<boolean>();
@@ -89,17 +91,19 @@ export default function Center() {
   const scheduled = agents?.filter(
     (a) => a.config?.schedule_type && a.config.schedule_type !== "manual",
   );
-  const state = stream.isStreaming
-    ? stream.activeToolCalls.length
-      ? "Executing"
-      : "Thinking"
-    : connected === undefined
-      ? "Connecting"
-      : !connected
-        ? "Offline"
-        : model
-          ? "Idle"
-          : "No model";
+  const state = pending
+    ? "Awaiting approval or verification"
+    : stream.isStreaming
+      ? stream.activeToolCalls.length
+        ? "Executing"
+        : "Thinking"
+      : connected === undefined
+        ? "Connecting"
+        : !connected
+          ? "Offline"
+          : model
+            ? "Idle"
+            : "No model";
   const engine = (
     <>
       <div className="row">
@@ -152,6 +156,7 @@ export default function Center() {
     </>
   );
   const views: Record<string, React.ReactNode> = {
+    "/operator": <Operator />,
     "/core": (
       <>
         <h1>AI Core</h1>

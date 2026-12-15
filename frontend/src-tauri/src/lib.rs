@@ -1,3 +1,5 @@
+mod actions;
+mod operator;
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
@@ -3442,6 +3444,14 @@ pub fn run() {
                 use tauri_plugin_global_shortcut::{
                     Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState,
                 };
+                let stop = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Escape);
+                if let Err(error) = app.global_shortcut().on_shortcut(stop, |app, _, ev| {
+                    if ev.state == ShortcutState::Pressed {
+                        use tauri::Emitter;
+                        operator::stop_operator();
+                        let _ = app.emit("vyron-stop", ());
+                    }
+                }) { eprintln!("Emergency shortcut unavailable: {error}"); }
                 let sc = Shortcut::new(Some(Modifiers::META | Modifiers::SHIFT), Code::Space);
                 if let Err(e) = app.global_shortcut().on_shortcut(sc, |_app, _sc, ev| {
                     if ev.state == ShortcutState::Pressed {
@@ -3465,6 +3475,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            operator::run_operator,
+            operator::stop_operator,
             get_setup_status,
             get_api_base,
             start_backend,
