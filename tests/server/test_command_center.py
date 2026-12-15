@@ -22,3 +22,33 @@ def test_metrics():
     assert 0 <= result.json()["cpu"] <= 100
     assert result.json()["ram"] > 0
     assert result.headers["cache-control"] == "no-store"
+
+
+def test_vision_rejects_remote_models_and_forwards_one_frame(monkeypatch):
+    import httpx
+
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 5000))
+    calls = []
+    meta = {"capabilities": ["vision"], "remote_host": "remote"}
+
+    async def post(self, path, json):
+        calls.append((path, json))
+        result = meta if path == "/api/show" else {"message": {"content": "reply"}}
+        return httpx.Response(200, json=result, request=httpx.Request("POST", path))
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+
+    def send():
+        return client.post(
+            "/v1/center/vision",
+            headers={"x-vyron": "1"},
+            json={"model": "local", "frame": "/9j/", "question": "Read this"},
+        )
+
+    assert send().status_code == 422
+    assert len(calls) == 1
+    del meta["remote_host"]
+    assert send().json() == {"answer": "reply"}
+    assert calls[-1][1]["messages"][-1]["images"] == ["/9j/"]

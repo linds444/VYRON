@@ -3,13 +3,37 @@ import { transcribeAudio, fetchSpeechHealth } from '../lib/api';
 
 export type SpeechState = 'idle' | 'recording' | 'transcribing';
 
-export function useSpeech() {
+export function useSpeech(device = "") {
   const [state, setState] = useState<SpeechState>('idle');
   const [error, setError] = useState<string | null>(null);
   const [available, setAvailable] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
+
+  const epoch = useRef(0);
+  const release = useCallback(() => {
+    epoch.current++;
+    const recorder = mediaRecorderRef.current;
+    if (recorder) {
+      recorder.ondataavailable = recorder.onstop = null;
+      if (recorder.state === 'recording') recorder.stop();
+    }
+    mediaRecorderRef.current = null;
+    streamRef.current?.getTracks().forEach(t => t.stop());
+    streamRef.current = null;
+    chunksRef.current = [];
+    setState('idle');
+  }, []);
+  useEffect(() => {
+    window.addEventListener('vyron-stop', release);
+    window.addEventListener('pagehide', release);
+    return () => {
+      window.removeEventListener('vyron-stop', release);
+      window.removeEventListener('pagehide', release);
+      release();
+    };
+  }, [release]);
 
   // Check if speech backend is available on mount
   useEffect(() => {
@@ -27,7 +51,15 @@ export function useSpeech() {
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      release();
+      const token = epoch.current;
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: {
+        echoCancellation:true, ...(device ? {deviceId:{exact:device}} : {})
+      } });
+      if (token !== epoch.current) {
+        stream.getTracks().forEach(t => t.stop());
+        return;
+      }
       streamRef.current = stream;
 
       const recorder = new MediaRecorder(stream);
@@ -41,10 +73,11 @@ export function useSpeech() {
       mediaRecorderRef.current = recorder;
       setState('recording');
     } catch (err) {
-      setError('Microphone access denied');
+      release();
+      setError('Microphone or recording unavailable');
       setState('idle');
     }
-  }, []);
+  }, [device,release]);
 
   const stopRecording = useCallback(async (): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -54,6 +87,7 @@ export function useSpeech() {
         return;
       }
 
+      const token = epoch.current;
       recorder.onstop = async () => {
         setState('transcribing');
 
@@ -67,7 +101,7 @@ export function useSpeech() {
         try {
           const result = await transcribeAudio(blob);
           setState('idle');
-          resolve(result.text);
+          resolve(epoch.current === token ? result.text : "");
         } catch (err) {
           setState('idle');
           const msg = err instanceof Error ? err.message : 'Transcription failed';
@@ -81,6 +115,7 @@ export function useSpeech() {
   }, []);
 
   return {
+    stream:streamRef.current,
     state,
     error,
     available,

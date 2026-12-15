@@ -35,14 +35,12 @@ function log(action: Action, status: string) {
       50,
     ),
   }));
-  useAppStore
-    .getState()
-    .addLogEntry({
-      timestamp: Date.now(),
-      level: "info",
-      category: "tool",
-      message: line,
-    });
+  useAppStore.getState().addLogEntry({
+    timestamp: Date.now(),
+    level: "info",
+    category: "tool",
+    message: line,
+  });
 }
 export async function run(action: Action) {
   const { pending, assisted } = operation.getState();

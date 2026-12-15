@@ -1,3 +1,4 @@
+import { Voice, Vision } from "./Media";
 import { Operator, operation } from "./Operator";
 import { useState, useEffect } from "react";
 import { useLocation, Link } from "react-router";
@@ -156,6 +157,8 @@ export default function Center() {
     </>
   );
   const views: Record<string, React.ReactNode> = {
+    "/voice": <Voice />,
+    "/vision": <Vision />,
     "/operator": <Operator />,
     "/core": (
       <>

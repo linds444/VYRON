@@ -1,3 +1,4 @@
+import {useTtsStore as voicePlayback} from "../../lib/tts"
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { Send, Square, Paperclip, Search } from 'lucide-react';
 import { toast } from 'sonner';
@@ -152,6 +153,7 @@ export function InputArea() {
         // Error is captured in useSpeech
       }
     } else {
+      voicePlayback.getState().stop();
       await startRecording();
     }
   }, [speechState, startRecording, stopRecording]);

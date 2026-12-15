@@ -134,6 +134,16 @@ export function ChatArea() {
 
   return (
     <div className="flex flex-col h-full">
+      <div className="flex gap-4 items-center px-4 py-2 flex-wrap text-xs" style={{color:'var(--color-accent)'}}>
+        <button onClick={()=>navigate('/vision')}>Camera</button>
+        <button onClick={()=>navigate('/vision?screen')}>Screen</button>
+        <button onClick={()=>navigate('/operator')}>Live Operator</button>
+        {messages.length>0 && <button onClick={()=>{
+          const a=document.createElement('a');
+          a.href=URL.createObjectURL(new Blob([messages.map(m=>m.role+'\n'+m.content).join('\n\n')],{type:'text/plain'}));
+          a.download='VYRON-chat.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+        }}>Export text</button>}
+      </div>
       {/* Toggle bar */}
       <div className="flex items-center justify-end px-3 py-1.5 shrink-0">
         <button
