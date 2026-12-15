@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Link } from "react-router";
@@ -17,6 +17,7 @@ type Action = keyof typeof actions;
 type Result = { output: string; elapsed_ms: number };
 interface Operation {
   assisted: boolean;
+  paused: boolean;
   pending?: Action;
   status: string;
   result?: Result;
@@ -24,6 +25,7 @@ interface Operation {
 }
 export const operation = create<Operation>(() => ({
   assisted: false,
+  paused: false,
   status: "Idle",
   audit: [],
 }));
@@ -44,7 +46,11 @@ function log(action: Action, status: string) {
 }
 export async function run(action: Action) {
   const { pending, assisted } = operation.getState();
-  if (pending || !isTauri()) return;
+  if (pending || operation.getState().paused || !isTauri()) return;
+  if (action.startsWith("app.") && !assisted) {
+    log(action, "Blocked in Observe mode");
+    return;
+  }
   operation.setState({
     pending: action,
     result: undefined,
@@ -55,6 +61,7 @@ export async function run(action: Action) {
     const result = await invoke<Result>("run_operator", { action, assisted });
     operation.setState({ status: "Verified output", result });
     log(action, "Returned in " + result.elapsed_ms + " ms");
+    return result;
   } catch (error) {
     operation.setState({ status: String(error) });
     log(
@@ -93,7 +100,7 @@ export function OperatorStatus({ stop }: { stop: () => void }) {
 }
 export function Operator() {
   const { pending, assisted, status, result, audit } = operation();
-  const [paused, pause] = useState(false);
+  const paused = operation((s) => s.paused);
   return (
     <>
       <h1>Live Operator</h1>
@@ -120,7 +127,7 @@ export function Operator() {
           <button
             onClick={() => {
               if (!paused) stopNative();
-              pause(!paused);
+              operation.setState({ paused: !paused });
             }}
           >
             {paused ? "Resume" : "Pause and cancel"}

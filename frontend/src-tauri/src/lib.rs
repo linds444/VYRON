@@ -1323,6 +1323,8 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
                 "clone",
                 "--depth",
                 "1",
+                "--branch",
+                option_env!("VYRON_BACKEND_REF").unwrap_or("vyron/phase-1"),
                 "https://github.com/linds444/VYRON.git",
                 &clone_target,
             ])
@@ -1341,7 +1343,7 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
                     let mut s = status.lock().await;
                     s.error = Some(format!(
                         "Failed to download VYRON: {}. \
-                         Clone manually: git clone https://github.com/linds444/VYRON.git {}",
+                         Clone manually: git clone -b vyron/phase-1 https://github.com/linds444/VYRON.git {}",
                         stderr.trim(),
                         clone_target,
                     ));
@@ -1351,7 +1353,7 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
                     let mut s = status.lock().await;
                     s.error = Some(format!(
                         "Failed to download VYRON: {}. \
-                         Clone manually: git clone https://github.com/linds444/VYRON.git {}",
+                         Clone manually: git clone -b vyron/phase-1 https://github.com/linds444/VYRON.git {}",
                         e, clone_target,
                     ));
                     return;
@@ -3451,8 +3453,25 @@ pub fn run() {
                         operator::stop_operator();
                         let _ = app.emit("vyron-stop", ());
                     }
-                }) { eprintln!("Emergency shortcut unavailable: {error}"); }
+                }) {
+                    eprintln!("Emergency shortcut unavailable: {error}");
+                }
+                let show = std::env::var("VYRON_SHOW_SHORTCUT")
+                    .unwrap_or_else(|_| "CommandOrControl+Shift+F9".into());
+                if let Err(error) = app.global_shortcut().on_shortcut(show.as_str(), |app, _, ev| {
+                    if ev.state == ShortcutState::Pressed {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.unminimize();
+                            let _ = window.set_focus();
+                        }
+                    }
+                }) {
+                    eprintln!("VYRON window shortcut unavailable: {error}");
+                }
+                #[cfg(target_os = "macos")]
                 let sc = Shortcut::new(Some(Modifiers::META | Modifiers::SHIFT), Code::Space);
+                #[cfg(target_os = "macos")]
                 if let Err(e) = app.global_shortcut().on_shortcut(sc, |_app, _sc, ev| {
                     if ev.state == ShortcutState::Pressed {
                         #[cfg(target_os = "macos")]

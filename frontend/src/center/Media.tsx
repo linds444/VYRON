@@ -1,3 +1,6 @@
+import { sample, difference } from "./difference";
+import { operation, run } from "./Operator";
+import { isTauri } from "../lib/api";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, Link } from "react-router";
 import { apiFetch, getBase, fetchSpeechHealth } from "../lib/api";
@@ -38,6 +41,38 @@ export function Vision() {
     epoch = useRef(0),
     request = useRef<AbortController | null>(null);
   const model = useAppStore((s) => s.selectedModel);
+  const [sharing, share] = useState(false);
+  const { assisted, paused, pending } = operation();
+  async function observeLaunch() {
+    const token = epoch.current;
+    try {
+      const before = sample(video.current!);
+      const result = await run("app.open.calculator");
+      if (!result) {
+        if (token === epoch.current) reply(operation.getState().status);
+        return;
+      }
+      for (let i = 0; i < 4; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        if (token !== epoch.current) return;
+        const change = difference(before, sample(video.current!));
+        if (change > 0.015) {
+          reply(
+            "Calculator process verified. " +
+              (change * 100).toFixed(1) +
+              "% of sampled screen pixels changed. Confirm the window in the preview.",
+          );
+          return;
+        }
+      }
+      reply(
+        "Calculator process verified. No significant visual change detected in this capture.",
+      );
+    } catch {
+      if (token === epoch.current)
+        reply("Frame unavailable. Check screen sharing.");
+    }
+  }
   const cameras = useDevices("videoinput", active);
   function stop() {
     epoch.current++;
@@ -82,6 +117,7 @@ export function Vision() {
       stream.current = media;
       media.getVideoTracks()[0].onended = stop;
       video.current!.srcObject = media;
+      share(display);
       show(true);
     } catch {
       reply(
@@ -174,6 +210,21 @@ export function Vision() {
             </>
           )}
         </div>
+        {active && sharing && isTauri() && (
+          <>
+            <p>
+              Share a display to observe Calculator opening. Requires Assisted
+              mode in Live Operator and one native confirmation. No images are
+              sent.
+            </p>
+            <button
+              disabled={!assisted || paused || !!pending}
+              onClick={observeLaunch}
+            >
+              Open Calculator and compare frames
+            </button>
+          </>
+        )}
         <video hidden={!active} ref={video} muted autoPlay playsInline />
         {frame && (
           <>

@@ -136,3 +136,15 @@ it("records native denial without window data and supports cancellation", async 
   stopNative();
   expect(invoke).toHaveBeenLastCalledWith("stop_operator");
 });
+it("measures meaningful visual changes and ignores small fluctuations", async () => {
+  const { difference } = await import("./difference");
+  expect(
+    difference(Uint8Array.of(0, 90, 180, 255), Uint8Array.of(2, 90, 30, 55)),
+  ).toBe(0.5);
+});
+it("blocks launches before dispatch in Observe mode", async () => {
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
+  await run("app.open.calculator");
+  expect(invoke).not.toHaveBeenCalled();
+  expect(operation.getState().audit[0]).toContain("Blocked");
+});
