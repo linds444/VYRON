@@ -190,7 +190,7 @@ export default function App() {
 
   return (
     <>
-      <UpdateChecker />
+      {import.meta.env.VITE_VYRON_UPDATES === "true" && <UpdateChecker />}
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<ChatPage />} />

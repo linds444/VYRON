@@ -2849,7 +2849,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "openjarvis-desktop"
+name = "vyron-desktop"
 version = "1.0.1"
 dependencies = [
  "dispatch",
