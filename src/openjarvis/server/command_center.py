@@ -240,6 +240,71 @@ async def source(request: Request):
         raise HTTPException(503, "Source check unavailable") from None
 
 
+@router.get("/models")
+async def models(model: str = ""):
+    """Report local Ollama inventory without downloading or loading models."""
+    import re
+
+    import httpx
+
+    def valid(name):
+        return (
+            isinstance(name, str)
+            and re.fullmatch(r"[a-zA-Z0-9._:/-]{1,150}", name)
+            and "cloud" not in name.lower()
+        )
+
+    if model and not valid(model):
+        raise HTTPException(400, "Invalid local model name")
+    try:
+        async with httpx.AsyncClient(
+            base_url="http://127.0.0.1:11434", trust_env=False, timeout=5
+        ) as client:
+            tags = (await client.get("/api/tags")).raise_for_status().json()["models"]
+            running = (await client.get("/api/ps")).raise_for_status().json()["models"]
+            loaded = {item["name"]: item for item in running}
+            inventory = []
+            for item in tags:
+                name = item["name"]
+                if (
+                    not valid(name)
+                    or item.get("remote_host")
+                    or item.get("remote_model")
+                ):
+                    continue
+                active = loaded.get(name, {})
+                inventory.append(
+                    {
+                        "name": name,
+                        "bytes": item.get("size"),
+                        "loaded": name in loaded,
+                        "vram": active.get("size_vram"),
+                        "context": active.get("context_length"),
+                        "quantization": (item.get("details") or {}).get(
+                            "quantization_level"
+                        ),
+                    }
+                )
+            result = {"models": inventory}
+            if model:
+                if not any(item["name"] == model for item in inventory):
+                    raise HTTPException(404, "Model not installed")
+                response = await client.post("/api/show", json={"model": model})
+                meta = response.raise_for_status().json()
+                if meta.get("remote_host") or meta.get("remote_model"):
+                    raise HTTPException(422, "Remote models unavailable")
+                info = meta.get("model_info", {})
+                arch = info.get("general.architecture")
+                result["detail"] = {
+                    "name": model,
+                    "maximum": info.get(f"{arch}.context_length"),
+                    "capabilities": meta.get("capabilities", []),
+                }
+            return result
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+        raise HTTPException(503, "Local Ollama inventory unavailable") from None
+
+
 def standalone():
     """Local development service for machines without a running inference engine."""
     from fastapi import FastAPI

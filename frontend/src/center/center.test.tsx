@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Center from "./Center";
 import { Vision, Voice } from "./Media";
-import { run, operation, stopNative } from "./Operator";
+import { run, operation, stopNative, inspectCalculator } from "./Operator";
 import { invoke } from "@tauri-apps/api/core";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -209,4 +209,118 @@ it("rejects malformed native responses and keeps output out of the audit", async
   expect(operation.getState().errors).toBe(1);
   expect(operation.getState().result).toBeUndefined();
   expect(operation.getState().audit.join(" ")).not.toContain("private window");
+});
+it("requires Assisted for semantic input and stops a plan after denial", async () => {
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
+  await run("calculator.seven");
+  expect(invoke).not.toHaveBeenCalled();
+  operation.setState({ assisted: true });
+  vi.mocked(invoke).mockRejectedValueOnce("Denied");
+  await inspectCalculator();
+  expect(invoke).toHaveBeenCalledOnce();
+});
+it("does not persist labels or continue after emergency stop", async () => {
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
+  operation.setState({ assisted: true });
+  vi.mocked(invoke)
+    .mockResolvedValueOnce({ output: "private window", elapsed_ms: 2 })
+    .mockResolvedValueOnce(undefined);
+  const work = inspectCalculator();
+  stopNative();
+  await work;
+  expect(invoke).toHaveBeenCalledTimes(2);
+  expect(operation.getState().assisted).toBe(false);
+  expect(operation.getState().result).toBeUndefined();
+  expect(localStorage.getItem("vyron.operator.history")).not.toContain(
+    "private window",
+  );
+});
+it("enforces action blocks across a multi-step request", async () => {
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
+  operation.setState({ assisted: true, blocked: ["app.open.calculator"] });
+  await inspectCalculator();
+  expect(invoke).not.toHaveBeenCalled();
+  expect(operation.getState().audit[0]).toContain("Blocked by session policy");
+});
+
+it("keeps camera and display selection separate in the chat dialog", async () => {
+  const { CaptureDialog } = await import("./CaptureDialog");
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: { value: vi.fn(), configurable: true },
+    close: { value: vi.fn(), configurable: true },
+  });
+  const close = vi.fn();
+  await act(async () =>
+    root.render(
+      <MemoryRouter>
+        <CaptureDialog source="screen" close={close} />
+      </MemoryRouter>,
+    ),
+  );
+  expect(document.body.textContent).toContain("Share screen or window");
+  expect(document.body.textContent).not.toContain("Start camera");
+  expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+  await click("Close and discard");
+  expect(close).toHaveBeenCalledOnce();
+});
+
+it("retains unsent text across module changes without mixing conversations", async () => {
+  const { changeDraft, useDraft } = await import("./drafts");
+  function View({ id }: { id: string }) {
+    const [text] = useDraft(id);
+    return <p>{text}</p>;
+  }
+  changeDraft("first", "Pending");
+  await act(async () => root.render(<View id="second" />));
+  expect(document.body.textContent).toBe("");
+  await act(async () => root.render(null));
+  changeDraft("first", (old) => old + " transcript");
+  await act(async () => root.render(<View id="first" />));
+  expect(document.body.textContent).toBe("Pending transcript");
+  act(() => changeDraft("first", ""));
+  expect(document.body.textContent).toBe("");
+});
+it("limits local document previews and clears pasted content on stop", async () => {
+  const { Documents, textCandidate } = await import("./Documents");
+  expect(textCandidate({ name: "data.json", size: 131072 })).toBe(true);
+  expect(textCandidate({ name: "data.json", size: 131073 })).toBe(false);
+  expect(textCandidate({ name: "data.json.exe", size: 10 })).toBe(false);
+  await act(async () =>
+    root.render(
+      <MemoryRouter>
+        <Documents />
+      </MemoryRouter>,
+    ),
+  );
+  const area = document.querySelector("textarea")!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    )!.set!.call(area, "sensitive");
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(document.body.textContent).toContain("Copy preview");
+  act(() => window.dispatchEvent(new Event("vyron-stop")));
+  expect(area.value).toBe("");
+});
+it("opens dashboard controls without granting access and reflects capture until stopped", async () => {
+  await act(async () =>
+    root.render(
+      <MemoryRouter>
+        <Center />
+      </MemoryRouter>,
+    ),
+  );
+  await click("Camera");
+  expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+  await click("Start camera");
+  expect(document.querySelector(".orb")?.getAttribute("data-state")).toBe(
+    "Observing",
+  );
+  await click("Close controls");
+  expect(stop).toHaveBeenCalledOnce();
+  expect(document.querySelector(".orb")?.getAttribute("data-state")).toBe(
+    "Offline",
+  );
 });

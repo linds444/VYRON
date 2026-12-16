@@ -93,3 +93,52 @@ def test_gpu_missing_and_multiple_devices(monkeypatch):
         assert monitor.current_utilization() == 20
     finally:
         monitor.close()
+
+
+def test_local_inventory(monkeypatch):
+    import httpx
+
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 4431))
+    url = "/v1/center/models"
+    assert client.get(url).status_code == 403
+    client.headers.update({"x-vyron": "1"})
+    calls = []
+
+    async def get(self, path):
+        assert self.base_url.host == "127.0.0.1"
+        item = {"name": "tiny:1", "size": 100}
+        if path == "/api/ps":
+            item.update(size_vram=42, context_length=256)
+        return httpx.Response(
+            200,
+            json={"models": [item, {"name": "big:cloud"}]},
+            request=httpx.Request("GET", path),
+        )
+
+    async def post(self, path, json):
+        calls.append(json)
+        return httpx.Response(
+            200,
+            json={
+                "capabilities": ["vision"],
+                "model_info": {
+                    "general.architecture": "toy",
+                    "toy.context_length": 512,
+                },
+            },
+            request=httpx.Request("POST", path),
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", get)
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+    assert client.get(url + "?model=big:cloud").status_code == 400
+    assert client.get(url + "?model=unknown").status_code == 404
+    assert not calls
+    result = client.get(url + "?model=tiny:1").json()
+    assert len(result["models"]) == 1
+    assert result["models"][0]["vram"] == 42
+    assert result["models"][0]["context"] == 256
+    assert result["detail"]["maximum"] == 512
+    assert calls == [{"model": "tiny:1"}]

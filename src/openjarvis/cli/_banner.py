@@ -1,4 +1,4 @@
-"""Startup banner — OpenJarvis wordmark + tagline."""
+"""Startup banner — VYRON wordmark + tagline."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ _TAGLINE = "Personal AI, On Personal Devices"
 
 
 def print_banner(quiet: bool = False) -> None:
-    """Print the OpenJarvis startup banner. No-op when quiet."""
+    """Print the VYRON startup banner. No-op when quiet."""
     if quiet:
         return
     try:

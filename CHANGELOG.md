@@ -2,6 +2,32 @@
 
 ## VYRON Phase 1 development preview
 
+[Desktop revision a77ddc4c](https://github.com/linds444/VYRON/actions/runs/49898231536) passed Apple Silicon and Windows x64 packaging. See [current packages](TESTING.md#current-development-packages). The offline suite passed 10,219 cases with 76 skips. All 191 frontend tests passed.
+
+### Milestone 2
+
+Branded the boot screen, About links, installed description and CLI surfaces. Kept package names, keyring service, upstream analytics disclosure and legacy schemes compatible. CLI tests passed 852 cases with one skip. The desktop web build passed. Physical install review is pending.
+
+### Milestone 3
+
+Added shared panels, notices, status indicators and validated meters. Updated light and dark surfaces, responsive chat, focus and reduced motion. The web build and 25 interface tests passed. Physical scaling checks remain.
+
+### Milestone 4
+
+Added keyboard module search, safe empty results, focus handling, responsive navigation, persistent desktop sidebar choice and reliable Memory routing. Four targeted navigation and Settings tests passed after correcting a router dependency. OS shortcut conflicts still require device checks.
+
+### Milestone 5
+
+Linked approvals, visible devices, schedules, activity, folder differences, engine health and CPU trend. The core reacts to session activity. Media requires explicit activation. All 28 targeted interface tests passed. Hardware permissions remain unverified.
+
+### Milestone 6
+
+Added per-request model or configured agent routing, message-body search and stream cancellation across route changes. The backend retains automatic selection by default and rejects unavailable agent requests. All 81 route tests and 191 frontend tests passed. Desktop web build succeeded. Live inference remains unverified.
+
+### Previous builds
+
+The desktop revision 344be199 passed macOS ARM64 and Windows x64 packaging. See [verification and downloads](TESTING.md#current-development-packages) for build evidence and physical acceptance gaps.
+
 - Recorded the OpenJarvis baseline at 6643147c. Retained the Apache license, upstream guide, package namespace, storage paths and CLI compatibility.
 - Rebranded desktop setup, bundle, program metadata, icons, overlay, tray, release aliases, web manifest, main CLI and assistant defaults. Disabled automatic update checks pending fork-specific signing.
 - Added the command center, resource sampling, local diagnostics service, navigation, global command search, settings and performance links. Moved the existing chat to /chat and retained history, conversations, connectors, model management, agents and streaming.
@@ -10,6 +36,62 @@
 - Reused speech and TTS integration, added microphone preview and device controls, discarded late media grants and limited visual inference to a user-submitted JPEG and local Ollama model.
 - Added passive process and network inspection, SHA-256 baseline comparison, optional tool discovery, isolated Ruff security analysis, export and OS checks.
 - Added desktop build checks, component and server tests, a loopback benchmark and the feature matrix. See ROADMAP.md for limitations.
+
+### Desktop preferences and installation
+
+Added activation key selection, emergency availability, window restore, history merge and fork installer defaults. All 67 deployment tests and 14 targeted UI tests passed on Linux. The desktop web build passed. Native install and OS shortcut behavior still need platform checks.
+
+### Operator extensions
+
+Added a second native mode check, revocation on Stop, Calculator focus, layout and digit 7, application inventory, two-step inspection and bounded local event history. Linux policy tests and frontend checks passed. OS interaction and display outcomes await hardware checks.
+
+### Voice, vision and chat
+
+Added foreground amplitude-based silence detection with a 30-second cap, cancellation handling, JPEG and PNG intake, center crops and reviewable per-conversation draft insertion. Desktop web build and 176 frontend tests passed. No live microphone, wake word or camera validation.
+
+### CI repairs
+
+Updated semver to 6.3.2 without audit exceptions. Corrected contradictory assistant identity text. Local npm audit reported zero findings and 125 configuration tests passed.
+
+### Local project inspection
+
+Added folder comparisons, a persistent hashed manifest, dashboard count and opt-in Ruff review of up to 25 Python files. The desktop web build and 177 frontend tests passed. No background watcher or path recovery from hashes.
+
+### AI Core inventory
+
+Added loopback Ollama inventory, active and maximum context, VRAM, quantization and a separate vision selection. Five router tests and 177 frontend tests passed. Provider responses were simulated for inventory testing.
+
+### Session restrictions
+
+Added per-action blocks checked by Rust and the webview until desktop restart. Linux policy tests and all 178 frontend tests passed. Restrictions apply to the Live Operator only.
+
+### In-chat capture
+
+Added a modal for screen and camera context, optional local dictation of a question and explicit transfer of the answer into the existing chat draft. The desktop web build, 178 tests and then 19 targeted tests including two new regressions passed. Browser media access and recognition remain device dependent.
+
+### Local documents
+
+Added name search in user-selected folders with bounded text previews, manual paste, copy and download controls and reviewable chat draft insertion. 181 tests and the desktop web build passed. Native directory creation and automated clipboard reads are unavailable.
+
+### Offline regression fixes
+
+Skip already-exited or zombie descendants during shutdown while keeping records when status is uncertain. The Granola invalid-key test now mocks HTTP and exercises the validator. The RSS fixture supplies a deterministic public DNS answer. All 50 lifecycle and connector router tests passed.
+
+### Conversation storage
+
+Tightened import checks for roles, timestamps, nested tool calls and research lists. Clear session drafts when deleting conversations. The desktop web build and 182 tests passed.
+
+### Chat retry
+
+Separate direct retry from editing the previous prompt. Repeated retries reuse the original context. Research and tool-bearing turns require review. The desktop web build and 185 tests passed.
+
+### Platform CI coverage
+
+Include desktop webview sources, assets, entry point, dependencies and Vite configuration in packaging triggers. Verified YAML parsing and trigger paths.
+
+### On-device acceptance checks
+
+Added scripts/verify_phase_one.py for opt-in loopback verification. Metrics, process inspection and Ruff redaction passed on a live Linux diagnostics server. Two tests with simulated HTTP responses covered media handling and refusal to synthesize with unexpected providers. Real media model and device checks are outstanding.
 
 ## OpenJarvis upstream history
 

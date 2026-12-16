@@ -173,11 +173,12 @@ export default function App() {
   // Global keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      if (e.repeat || e.isComposing || e.altKey || document.querySelector('dialog[open]')) return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCommandPaletteOpen(!commandPaletteOpen);
       }
-      if ((e.metaKey || e.ctrlKey) && e.key === 'i') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
         e.preventDefault();
         toggleSystemPanel();
       }
@@ -195,7 +196,7 @@ export default function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route path="chat" element={<ChatPage />} />
-          <Route path="memory" element={<SettingsPage />} />
+          <Route path="memory" element={<SettingsPage memory />} />
           {["/", "core", "tasks", "devices", "operator", "security", "voice", "vision"].map(path => <Route key={path} path={path} element={<Suspense fallback={<p role="status">Loading…</p>}><Center /></Suspense>} />)}
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="settings" element={<SettingsPage />} />

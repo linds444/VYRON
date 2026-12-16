@@ -116,6 +116,7 @@ export interface LiveEnergyMetrics {
 }
 
 export interface ChatMessage {
+  retryOf?: string;
   id: string;
   role: 'user' | 'assistant';
   content: string;
@@ -186,6 +187,7 @@ export interface SavingsData {
 }
 
 export interface ServerInfo {
+  streaming_agent?: boolean;
   model: string;
   agent: string | null;
   engine: string;

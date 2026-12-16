@@ -3,6 +3,7 @@ import { getBase, authHeaders } from './api';
 import { timeZoneHeaders } from './timezone';
 
 export interface ChatRequest {
+  agent_mode?: "direct" | "configured";
   model: string;
   messages: Array<{ role: string; content: string }>;
   stream: true;
@@ -23,6 +24,7 @@ export async function* streamChat(
   });
 
   if (!response.ok) {
+    if (response.status === 409) throw new Error("Configured agent unavailable. Check chat routing.");
     throw new Error(`Chat request failed: ${response.status}`);
   }
 

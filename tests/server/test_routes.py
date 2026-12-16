@@ -2147,3 +2147,37 @@ class TestConfiguredModelOrdering:
         returned = [m["id"] for m in resp.json()["data"]]
         assert "not-installed" not in returned
         assert returned == self._MODELS
+
+
+def test_chat_agent_choice_is_request_scoped(client_with_agent):
+    body = {"model": "test-model", "messages": [{"role": "user", "content": "Hello"}]}
+    path = "/v1/chat/completions"
+    for mode, expected in (
+        ("direct", "Hello from server"),
+        ("configured", "Hello from agent"),
+    ):
+        resp = client_with_agent.post(path, json={**body, "agent_mode": mode})
+        assert resp.status_code == 200
+        assert resp.json()["choices"][0]["message"]["content"] == expected
+    response = client_with_agent.post(
+        path, json={**body, "agent_mode": "direct", "stream": True}
+    )
+    assert response.status_code == 200
+    assert "world" in response.text
+    assert "Hello from agent" not in response.text
+
+
+def test_chat_agent_choice_rejects_missing_or_unknown_agent(client):
+    body = {
+        "model": "test-model",
+        "messages": [{"role": "user", "content": "Hello"}],
+        "stream": True,
+    }
+    assert client.get("/v1/info").json()["streaming_agent"] is False
+    for mode, status in (("configured", 409), ("unknown", 422)):
+        assert (
+            client.post(
+                "/v1/chat/completions", json={**body, "agent_mode": mode}
+            ).status_code
+            == status
+        )

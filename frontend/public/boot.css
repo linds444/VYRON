@@ -1,0 +1,12 @@
+.vyron-boot {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1rem;
+  position: fixed;
+  inset: 0;
+  background: #080c12;
+  color: #e5eef5;
+  font: 500 14px system-ui, sans-serif;
+  letter-spacing: .1em;
+}

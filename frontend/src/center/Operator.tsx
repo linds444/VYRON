@@ -1,3 +1,4 @@
+import { Documents } from "./Documents";
 import { create } from "zustand";
 import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -17,6 +18,26 @@ type Capability = {
 };
 // Informational metadata only. The Rust plan remains authoritative.
 export const actions = {
+  "app.list": {
+    label: "List applications",
+    permission: "Window metadata",
+    risk: "Sensitive",
+  },
+  "calculator.focus": {
+    label: "Focus Calculator",
+    permission: "Application control",
+    risk: "Changes desktop",
+  },
+  "calculator.layout": {
+    label: "Move and resize Calculator",
+    permission: "Application control",
+    risk: "Changes desktop",
+  },
+  "calculator.seven": {
+    label: "Press 7 in Calculator",
+    permission: "Accessibility",
+    risk: "Changes desktop",
+  },
   "app.open.calculator": {
     label: "Open Calculator",
     permission: "Application control",
@@ -46,6 +67,7 @@ export const actions = {
 type Action = keyof typeof actions;
 type Result = { output: string; elapsed_ms: number };
 interface Operation {
+  blocked: Action[];
   assisted: boolean;
   paused: boolean;
   pending?: Action;
@@ -57,11 +79,22 @@ interface Operation {
   denied: number;
   cancelled: number;
 }
+const auditKey = "vyron.operator.history";
+function historyLines(): string[] {
+  try {
+    const entries = JSON.parse(localStorage.getItem(auditKey) ?? "[]");
+    if (Array.isArray(entries))
+      return entries.filter((x) => typeof x === "string").slice(0, 50);
+  } catch {}
+  return [];
+}
+let epoch = 0;
 export const operation = create<Operation>(() => ({
+  blocked: [],
   assisted: false,
   paused: false,
   status: "Idle",
-  audit: [],
+  audit: historyLines(),
   returned: 0,
   errors: 0,
   denied: 0,
@@ -70,11 +103,14 @@ export const operation = create<Operation>(() => ({
 function log(id: string, action: Action, status: string) {
   const line = action + " · " + status + " · " + id;
   operation.setState((s) => ({
-    audit: [new Date().toLocaleTimeString() + " · " + line, ...s.audit].slice(
+    audit: [new Date().toLocaleString() + " · " + line, ...s.audit].slice(
       0,
       50,
     ),
   }));
+  try {
+    localStorage.setItem(auditKey, JSON.stringify(operation.getState().audit));
+  } catch {}
   useAppStore.getState().addLogEntry({
     timestamp: Date.now(),
     level: "info",
@@ -85,8 +121,17 @@ function log(id: string, action: Action, status: string) {
 export async function run(action: Action) {
   const { pending, assisted } = operation.getState();
   if (pending || operation.getState().paused || !isTauri()) return;
+  const generation = epoch;
   const id = crypto.randomUUID();
-  if (actions[action].permission === "Application control" && !assisted) {
+  if (operation.getState().blocked.includes(action)) {
+    operation.setState((s) => ({
+      denied: s.denied + 1,
+      status: "Blocked until desktop restart",
+    }));
+    log(id, action, "Blocked by session policy");
+    return;
+  }
+  if (actions[action].risk === "Changes desktop" && !assisted) {
     operation.setState((s) => ({ denied: s.denied + 1 }));
     log(id, action, "Blocked in Observe mode");
     return;
@@ -99,6 +144,7 @@ export async function run(action: Action) {
   log(id, action, "Requested");
   try {
     const result = await invoke<Result>("run_operator", { action, assisted });
+    if (generation !== epoch) throw "Cancelled";
     if (
       !result ||
       typeof result.output !== "string" ||
@@ -134,7 +180,18 @@ export async function run(action: Action) {
     operation.setState({ pending: undefined });
   }
 }
+export async function inspectCalculator() {
+  const generation = epoch;
+  if (
+    (await run("app.open.calculator")) &&
+    generation === epoch &&
+    operation.getState().assisted
+  )
+    await run("accessibility.inspect");
+}
 export function stopNative() {
+  epoch++;
+  operation.setState({ assisted: false, result: undefined });
   if (isTauri())
     void invoke("stop_operator").catch(() =>
       operation.setState({ status: "Stop could not be confirmed" }),
@@ -156,7 +213,22 @@ export function OperatorStatus({ stop }: { stop: () => void }) {
     </div>
   ) : null;
 }
+async function blocks(block?: Action) {
+  try {
+    const blocked = await invoke<Action[]>("operator_blocks", {
+      block: block ?? null,
+    });
+    operation.setState({ blocked });
+    if (block) log(crypto.randomUUID(), block, "Blocked until desktop restart");
+  } catch {
+    operation.setState({ status: "Could not read action restrictions" });
+  }
+}
 export function Operator() {
+  const blocked = operation((s) => s.blocked);
+  useEffect(() => {
+    if (isTauri()) void blocks();
+  }, []);
   const {
     pending,
     assisted,
@@ -182,12 +254,23 @@ export function Operator() {
         </p>
         <div className="row">
           <select
-            disabled={!!pending}
+            disabled={!!pending || paused || !isTauri()}
             aria-label="Permission mode"
             value={assisted ? "assisted" : "observe"}
-            onChange={(e) =>
-              operation.setState({ assisted: e.target.value === "assisted" })
-            }
+            onChange={async (e) => {
+              const enabled = e.target.value === "assisted";
+              const generation = ++epoch;
+              try {
+                await invoke("set_assisted", { enabled });
+                if (generation === epoch)
+                  operation.setState({ assisted: enabled });
+              } catch {
+                stopNative();
+                operation.setState({
+                  status: "Could not change permission mode",
+                });
+              }
+            }}
           >
             <option value="observe">Observe</option>
             <option value="assisted">Assisted</option>
@@ -201,10 +284,31 @@ export function Operator() {
             {paused ? "Resume" : "Pause and cancel"}
           </button>
         </div>
+        <button
+          disabled={
+            !assisted ||
+            paused ||
+            !!pending ||
+            !isTauri() ||
+            blocked.includes("app.open.calculator") ||
+            blocked.includes("accessibility.inspect")
+          }
+          onClick={inspectCalculator}
+        >
+          Open Calculator → Inspect controls (two approvals)
+        </button>
         {(Object.keys(actions) as Action[]).map((k) => (
           <div key={k} className="row">
             <div>
               <code>{k}</code>
+              {isTauri() &&
+                (blocked.includes(k) ? (
+                  <p>Blocked until desktop restart</p>
+                ) : (
+                  <button disabled={!!pending} onClick={() => blocks(k)}>
+                    Block until restart
+                  </button>
+                ))}
               <p>
                 {actions[k].permission} · {actions[k].risk}
               </p>
@@ -214,7 +318,8 @@ export function Operator() {
                 paused ||
                 !isTauri() ||
                 !!pending ||
-                (!assisted && actions[k].permission === "Application control")
+                blocked.includes(k) ||
+                (!assisted && actions[k].risk === "Changes desktop")
               }
               onClick={() => run(k)}
             >
@@ -234,8 +339,26 @@ export function Operator() {
           <Link to="/vision?screen">Inspect screen ↗</Link>
         </div>
       </section>
+      <Documents />
       <section>
-        <h2>Session audit</h2>
+        <h2>Operator audit</h2>
+        <p>
+          Session counts and up to 50 local events. A request without a result
+          is unverified. Tasks never resume automatically.
+        </p>
+        <button
+          disabled={!!pending}
+          onClick={() => {
+            try {
+              localStorage.removeItem(auditKey);
+              operation.setState({ audit: [] });
+            } catch {
+              operation.setState({ status: "History could not be cleared" });
+            }
+          }}
+        >
+          Clear local events
+        </button>
         <p>
           {returned} returned · {denied} denied · {cancelled} cancelled ·{" "}
           {errors} unverified

@@ -1,5 +1,28 @@
 # Verification record
 
+## Current development packages
+
+[Platform run 49898231536](https://github.com/linds444/VYRON/actions/runs/49898231536) passed on macOS ARM64 and Windows x64 at [a77ddc4c](https://github.com/linds444/VYRON/commit/a77ddc4c72dd0a8f3a2d3e335366f24ed27e48c9). Both jobs passed frontend tests, the desktop web build, Rust library tests and Tauri packaging. GitHub listed both downloads as available with 14-day retention at verification. Repository access may be required.
+
+| Platform | Package | Archive bytes |
+| --- | --- | ---: |
+| macOS ARM64 | [VYRON.app](https://github.com/linds444/VYRON/actions/runs/49898231536/artifacts/17047896736) | 9,317,911 |
+| Windows x64 | [VYRON NSIS installer](https://github.com/linds444/VYRON/actions/runs/49898231536/artifacts/17046912244) | 6,826,562 |
+
+## Milestones 2–6 verification
+
+The Linux regression run passed **10,219 tests**, skipped 76 and emitted 612 warnings in 147.95 seconds. Live, cloud and hub tests were excluded. All **191 frontend tests** passed. Ruff lint and formatting passed on src and tests. The npm audit reported zero findings.
+
+| Area | Evidence | Remaining hands-on acceptance |
+| --- | --- | --- |
+| Identity | 852 CLI tests passed and one skipped. Both platform builds packaged the new startup and About surfaces | Inspect installed names, icons, tray, and migration |
+| Interface | Rendering tests distinguish unavailable metrics from measured zero. Responsive layout, theme and motion styles compiled | Inspect Retina and Windows scaling, contrast and keyboard focus |
+| Navigation | Fourteen distinct module paths, empty queries and keyboard navigation to Memory tested | Verify native shortcut collisions and accessibility on target systems |
+| Command Center | Core state mapping and dashboard capture lifecycle tested with simulated devices | Compare metrics against OS monitors and test real media permissions |
+| Chat | 81 route tests passed, including direct, configured and unavailable agent choices. Local search and cancellation lifetime tested | Exercise installed models, memory, speaking and visual context with real devices |
+
+These development packages lack production signing and notarization. Follow the [acceptance checklist](DEVELOPMENT.md#milestones-26-acceptance) on target hardware. Earlier measurements and failures are retained below for comparison.
+
 ## Local baseline and regression comparison
 
 The initial checkout was 6643147c. Linux x86_64, three logical CPUs visible, 9.7 GiB RAM reported, Python 3.12, Node 24.22.3 and Rust 1.89. The user's Mac was not connected. This workspace could not infer the Mac's architecture.
@@ -23,11 +46,19 @@ Baseline failures clustered in memory backends, retrieval and storage, CLI lifec
 
 ## Rerun with the native extension
 
-The full offline selection with the rebuilt bridge, writable HOME and npm cache returned **10,209 passed, 76 skipped and five failed** in 571.20 seconds. Four failures matched baseline IDs. Two GUI lifecycle cases could not terminate every owned descendant, the Granola invalid-key fixture encountered HTTP 403 and the RSS fixture could not resolve example.com. One additional complexity-scoring subprocess exceeded its ten-second limit during the concurrent run. All 46 tests in tests/learning/routing/test_complexity.py passed on a separate rerun. No timeouts or assertions were relaxed. The aggregate run remains red.
+The full offline selection with the rebuilt bridge, writable HOME and npm cache returned **10,209 passed, 76 skipped and five failed** in 571.20 seconds. Four failures matched baseline IDs. Two GUI lifecycle cases could not terminate every owned descendant, the Granola invalid-key fixture encountered HTTP 403 and the RSS fixture could not resolve example.com. One additional complexity-scoring subprocess exceeded its ten-second limit during the concurrent run. All 46 tests in tests/learning/routing/test_complexity.py passed on a separate rerun. No timeouts or assertions were relaxed. That aggregate run failed. The later repairs and rerun are recorded below.
 
 The simulated display test uses mocked display tracks, a mocked native result and canvas samples. It checks the user activation boundary and comparison after returning from the native action. The simulated denial test checks that malformed responses cannot be reported as returned results. Neither replaces a physical desktop test.
 
-## Desktop CI
+## Phase 1 regression repairs
+
+The next run returned 10,211 passes, 76 skips and the four baseline failures. The launcher now distinguishes exited zombie descendants from running processes. Unreadable status still prevents clearing ownership. The Granola test mocks HTTP 401 at the transport boundary and runs the real validation logic. The RSS setup test provides a deterministic public DNS answer for example.com. No production network validation was disabled.
+
+All 50 targeted launcher and connector tests passed. A subsequent offline run passed **10,215 tests with 76 skipped** in 228.12 seconds. The frontend passed **185 tests** and npm run build:tauri. The semver patch cleared the npm audit report. Deployment tests passed 67 cases. Both standalone Rust policy tests passed.
+
+The local acceptance command in [Development](DEVELOPMENT.md) passed diagnostics, process inspection and Ruff redaction against a running Linux service. Its two media tests use simulated HTTP responses. Neither is evidence of a live model or physical device.
+
+## Earlier desktop CI
 
 [Run 49666122603](https://github.com/linds444/VYRON/actions/runs/49666122603) at 4594750c passed npm ci, frontend tests, frontend build, Rust library tests and Tauri production packaging on both macos-latest (.app) and windows-latest (NSIS). No signed release, DMG, MSI, notarization, manual Windows test or manual macOS test was performed. [Run 49706663523](https://github.com/linds444/VYRON/actions/runs/49706663523) at dee3f363 passed both platform jobs, including the Rust tests and package upload. GitHub reported the following artifacts available for 14 days.
 
@@ -37,6 +68,8 @@ The simulated display test uses mocked display tracks, a mocked native result an
 | Windows x64 | [VYRON NSIS installer archive](https://github.com/linds444/VYRON/actions/runs/49706663523/artifacts/16958213352) | 6,818,937 bytes |
 
 GitHub sign-in and repository access may be required. The downloads are development builds. Subsequent setup copy, operator risk labels and session counters are in source and may differ from these binaries.
+
+[Platform run 49840298271](https://github.com/linds444/VYRON/actions/runs/49840298271) at ecbd82f1 and [run 49841391983](https://github.com/linds444/VYRON/actions/runs/49841391983) at 3908926f passed both jobs. The latter includes action restrictions but predates inline chat capture, local documents and direct chat retry.
 
 ## Measurements
 
@@ -48,6 +81,15 @@ With the standalone Python service running on loopback, scripts/benchmark-center
 | Cached metrics | 1.68 ms | 2.08 ms |
 | Process, connection and tool snapshot | 58.51 ms | 76.67 ms |
 | Ruff source check | 6.38 ms | 11.51 ms |
+
+Repeating the same five-request benchmark on loopback port 18149 with the updated service produced the following Linux measurements. Other work was running concurrently.
+
+| Operation | Median | Maximum |
+| --- | ---: | ---: |
+| Fresh metrics | 111.31 ms | 652.36 ms |
+| Cached metrics | 2.93 ms | 6.50 ms |
+| Host snapshot | 73.15 ms | 138.36 ms |
+| Ruff source check | 15.04 ms | 18.28 ms |
 
 Splitting page imports reduced the main emitted JS chunk from 1,181.06 kB to 524.95 kB in successive local builds. Other chunks are loaded separately. Vite still warns about chunk size and ineffective dynamic imports.
 

@@ -163,10 +163,14 @@ async def chat_completions(request_body: ChatCompletionRequest, request: Request
     agent = getattr(request.app.state, "agent", None)
     model = request_body.model
     use_server_agent = (
-        agent is not None
+        request_body.agent_mode != "direct"
+        and agent is not None
         and not request_body.tools
         and (not request_body.stream or bool(getattr(agent, "_tools", None)))
     )
+
+    if request_body.agent_mode == "configured" and not use_server_agent:
+        raise HTTPException(409, "Configured agent unavailable for this request")
 
     # Inject memory context into messages before dispatching
     config = getattr(request.app.state, "config", None)
@@ -1504,6 +1508,7 @@ async def server_info(request: Request):
     return {
         "model": getattr(request.app.state, "model", ""),
         "agent": agent_id,
+        "streaming_agent": bool(agent and getattr(agent, "_tools", None)),
         "engine": getattr(request.app.state, "engine_name", ""),
     }
 

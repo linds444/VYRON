@@ -11,9 +11,12 @@ export function useSpeech(device = "") {
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
 
+  const settle = useRef<((text:string)=>void)|null>(null);
   const epoch = useRef(0);
   const release = useCallback(() => {
     epoch.current++;
+    settle.current?.("");
+    settle.current=null;
     const recorder = mediaRecorderRef.current;
     if (recorder) {
       recorder.ondataavailable = recorder.onstop = null;
@@ -50,9 +53,9 @@ export function useSpeech(device = "") {
       return;
     }
 
+    release();
+    const token = epoch.current;
     try {
-      release();
-      const token = epoch.current;
       const stream = await navigator.mediaDevices.getUserMedia({ audio: {
         echoCancellation:true, ...(device ? {deviceId:{exact:device}} : {})
       } });
@@ -73,6 +76,7 @@ export function useSpeech(device = "") {
       mediaRecorderRef.current = recorder;
       setState('recording');
     } catch (err) {
+      if(token!==epoch.current)return;
       release();
       setError('Microphone or recording unavailable');
       setState('idle');
@@ -88,6 +92,7 @@ export function useSpeech(device = "") {
       }
 
       const token = epoch.current;
+      settle.current=resolve;
       recorder.onstop = async () => {
         setState('transcribing');
 
@@ -100,9 +105,13 @@ export function useSpeech(device = "") {
 
         try {
           const result = await transcribeAudio(blob);
+          if(token!==epoch.current)return;
+          settle.current=null;
           setState('idle');
           resolve(epoch.current === token ? result.text : "");
         } catch (err) {
+          if(token!==epoch.current)return;
+          settle.current=null;
           setState('idle');
           const msg = err instanceof Error ? err.message : 'Transcription failed';
           setError(msg);
@@ -115,6 +124,7 @@ export function useSpeech(device = "") {
   }, []);
 
   return {
+    cancel:release,
     stream:streamRef.current,
     state,
     error,

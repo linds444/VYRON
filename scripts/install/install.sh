@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# install.sh — OpenJarvis curl-pipe-bash installer.
+# install.sh — VYRON curl-pipe-bash installer.
 #
 # Usage:
-#   curl -fsSL https://open-jarvis.github.io/OpenJarvis/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/linds444/VYRON/vyron/phase-1/scripts/install/install.sh | bash
 #
 # Flags (only used in tests / power users):
 #   --no-bg-orchestrator   Skip the detached background orchestrator
@@ -13,7 +13,7 @@
 #
 # Environment overrides:
 #   OPENJARVIS_HOME        Install dir (default: $HOME/.openjarvis)
-#   OPENJARVIS_REPO_URL    git repo URL (default: https://github.com/open-jarvis/OpenJarvis.git)
+#   OPENJARVIS_REPO_URL    git repo URL (default: https://github.com/linds444/VYRON.git)
 #   OPENJARVIS_FORCE_WSL   Set 1 to force WSL detection (testing)
 
 set -euo pipefail
@@ -43,7 +43,7 @@ done
 # ---- non-WSL Windows refusal ----
 # Running the installer in Git Bash / MSYS2 / Cygwin on native Windows
 # (i.e. NOT inside WSL2) gets the user into a confusing failure state:
-# uv/git tooling installs to Windows paths the rest of OpenJarvis can't
+# uv/git tooling installs to Windows paths the rest of VYRON can't
 # reach, and Ollama integration silently breaks. The supported Windows
 # path is WSL2. Bail early with a clear next step rather than letting
 # users discover this 3 minutes into a doomed install.
@@ -52,7 +52,7 @@ case "$(uname -s 2>/dev/null)" in
         cat >&2 <<'EOF'
 install.sh: native Windows (Git Bash / MSYS2 / Cygwin) is not supported.
 
-OpenJarvis runs on Windows via WSL2. Two paths:
+VYRON runs on Windows via WSL2. Two paths:
 
   1. WSL2 (recommended for the CLI). One-time setup in an admin PowerShell:
 
@@ -60,10 +60,10 @@ OpenJarvis runs on Windows via WSL2. Two paths:
 
      Open the Ubuntu shell that gets installed, then re-run:
 
-       curl -fsSL https://open-jarvis.github.io/OpenJarvis/install.sh | bash
+       curl -fsSL https://raw.githubusercontent.com/linds444/VYRON/vyron/phase-1/scripts/install/install.sh | bash
 
   2. Desktop app — download the .exe from the Releases page:
-     https://github.com/open-jarvis/OpenJarvis/releases
+     https://github.com/linds444/VYRON/releases
 
 See the WSL2 install guide for the full walkthrough:
   https://open-jarvis.github.io/OpenJarvis/getting-started/wsl2/
@@ -77,7 +77,7 @@ if [[ "$(id -u)" -eq 0 ]]; then
     cat >&2 <<'EOF'
 install.sh: don't run as root.
 
-OpenJarvis installs to $HOME/.openjarvis, not /usr/local. Re-run as your
+VYRON installs to $HOME/.openjarvis, not /usr/local. Re-run as your
 regular user (without sudo).
 EOF
     exit 1
@@ -159,7 +159,7 @@ Two ways forward:
        Arch:          sudo pacman -S $tool
 
   2. Pre-authenticate sudo before piping (caches credentials for 5 min):
-       sudo -v && curl -fsSL https://open-jarvis.github.io/OpenJarvis/install.sh | bash
+       sudo -v && curl -fsSL https://raw.githubusercontent.com/linds444/VYRON/vyron/phase-1/scripts/install/install.sh | bash
 EOF
         exit 1
     fi
@@ -221,7 +221,7 @@ if ! command -v python3 >/dev/null 2>&1; then
 fi
 
 # ---- env ----
-# OpenJarvis keeps ALL of its state (install tree + runtime data, configs,
+# VYRON keeps ALL of its state (install tree + runtime data, configs,
 # databases, caches, logs) under a single root so it never clutters $HOME
 # beyond one directory. Relocate it by exporting OPENJARVIS_HOME before
 # running the installer, e.g.:
@@ -230,7 +230,7 @@ fi
 # unset, $XDG_DATA_HOME/openjarvis if XDG_DATA_HOME is set). With nothing set
 # the root is ~/.openjarvis, so existing installs are untouched.
 OPENJARVIS_HOME="${OPENJARVIS_HOME:-$HOME/.openjarvis}"
-OPENJARVIS_REPO_URL="${OPENJARVIS_REPO_URL:-https://github.com/open-jarvis/OpenJarvis.git}"
+OPENJARVIS_REPO_URL="${OPENJARVIS_REPO_URL:-https://github.com/linds444/VYRON.git}"
 SRC_DIR="$OPENJARVIS_HOME/src"
 VENV_DIR="$OPENJARVIS_HOME/.venv"
 STATE_DIR="$OPENJARVIS_HOME/.state"
@@ -250,7 +250,7 @@ fi
 # ---- analytics consent and install beacons ----
 #
 # Posts a small JSON event to PostHog at each install stage so the
-# OpenJarvis team can see where users drop off during install.
+# VYRON team can see where users drop off during install.
 # Install payloads contain OS, arch, elapsed time, stage name, and a
 # random installation ID. Beacons are disabled until consent is given.
 #
@@ -278,14 +278,14 @@ choose_analytics() {
 
     cat >&3 <<'EOF'
 
-Help improve OpenJarvis by sharing optional install and usage statistics.
+Help improve VYRON by sharing optional install and usage statistics.
 Data includes installation and feature usage, timings, token counts, error
 categories, environment metadata, and a random installation ID.
 Recipient: the OpenJarvis team's PostHog analytics endpoint.
 Privacy details: https://open-jarvis.github.io/OpenJarvis/telemetry/
 You can disable sharing later: jarvis config set analytics.enabled false
 (then restart the server and reload the app).
-Declining does not change OpenJarvis functionality.
+Declining does not change VYRON functionality.
 EOF
     printf 'Analytics destination: %s\n' "$ANALYTICS_HOST" >&3
     local answer
@@ -546,6 +546,8 @@ clone_repo() {
     # shallow and cannot safely serve a partial clone's lazy object fetches.
     if [[ "$OPENJARVIS_REPO_URL" == file://* || -e "$OPENJARVIS_REPO_URL" ]]; then
         git clone "$OPENJARVIS_REPO_URL" "$SRC_DIR"
+    elif [[ "$OPENJARVIS_REPO_URL" == https://github.com/linds444/VYRON.git ]]; then
+        git clone --branch vyron/phase-1 --filter=blob:none "$OPENJARVIS_REPO_URL" "$SRC_DIR"
     else
         git clone --filter=blob:none "$OPENJARVIS_REPO_URL" "$SRC_DIR"
     fi
@@ -722,7 +724,7 @@ ensure_path() {
     else
         rc="$HOME/.bashrc"
     fi
-    if grep -q "OpenJarvis" "$rc" 2>/dev/null; then
+    if grep -q "VYRON" "$rc" 2>/dev/null; then
         # rc already has our PATH line from a prior install; just remind.
         PATH_MODIFIED=1
         PATH_MODIFIED_RC="$rc"
@@ -730,7 +732,7 @@ ensure_path() {
     fi
     {
         echo ''
-        echo '# OpenJarvis'
+        echo '# VYRON'
         echo 'export PATH="$HOME/.local/bin:$PATH"'
     } >> "$rc"
     PATH_MODIFIED=1
@@ -765,7 +767,7 @@ PYEOF
 }
 
 # ---- run ----
-echo "OpenJarvis installer"
+echo "VYRON installer"
 echo "  install dir: $OPENJARVIS_HOME"
 echo "  WSL2:        $WSL"
 echo
@@ -774,10 +776,10 @@ choose_analytics
 beacon "install_started"
 
 step install_uv         "Install uv"            install_uv
-step clone_repo         "Clone OpenJarvis repo" clone_repo
+step clone_repo         "Clone VYRON repo" clone_repo
 step copy_scripts       "Copy install scripts"  copy_scripts
 step create_venv        "Create venv"           create_venv
-step editable_install   "Install OpenJarvis"    editable_install
+step editable_install   "Install VYRON"    editable_install
 step install_ollama     "Install Ollama"        install_ollama
 step start_ollama       "Start Ollama daemon"   start_ollama
 step pull_default_model "Pull qwen3.5:2b"       pull_default_model

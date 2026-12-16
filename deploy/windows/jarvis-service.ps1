@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-    Register / unregister the OpenJarvis Windows scheduled task.
+    Register / unregister the VYRON Windows scheduled task.
 
 .DESCRIPTION
     The Windows equivalent of deploy/systemd/openjarvis.service and
     deploy/launchd/com.openjarvis.plist.
 
-    Registers a per-user scheduled task named "OpenJarvis" that starts
+    Registers a per-user scheduled task named "VYRON" that starts
     `jarvis serve` at logon and restarts on failure. Loopback default
     (127.0.0.1) so no API key is required — matches launchd parity.
 
@@ -16,7 +16,7 @@
       status    — show task state
 
     Arguments (install only):
-      -InstallRoot <path>  default: %LOCALAPPDATA%\OpenJarvis (matches
+      -InstallRoot <path>  default: %LOCALAPPDATA%\VYRON (matches
                            install.ps1's default)
       -ListenHost <addr>   default: 127.0.0.1 (loopback). Set to 0.0.0.0
                            ONLY if you also set $env:OPENJARVIS_API_KEY
@@ -42,7 +42,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$TaskName = 'OpenJarvis'
+$TaskName = 'VYRON'
 
 function Write-Info  ($msg) { Write-Host "[info]  $msg" -ForegroundColor Cyan }
 function Write-Ok    ($msg) { Write-Host "[ok]    $msg" -ForegroundColor Green }
@@ -58,7 +58,7 @@ function Get-DefaultInstallRoot {
     # work today, but $script: is the explicit contract).
     if ($script:InstallRoot) { return $script:InstallRoot }
     if ($env:OPENJARVIS_HOME) { return $env:OPENJARVIS_HOME }
-    return (Join-Path $env:LOCALAPPDATA 'OpenJarvis')
+    return (Join-Path $env:LOCALAPPDATA 'VYRON')
 }
 
 # ---------------------------------------------------------------------------
@@ -69,7 +69,7 @@ function Install-Task {
     $root = Get-DefaultInstallRoot
     $srcDir = Join-Path $root 'src'
     if (-not (Test-Path $srcDir)) {
-        Write-Fail "OpenJarvis source not found at $srcDir. Run install.ps1 first."
+        Write-Fail "VYRON source not found at $srcDir. Run install.ps1 first."
     }
 
     $uvCmd = Get-Command uv -ErrorAction SilentlyContinue
@@ -153,7 +153,7 @@ then re-run with -ListenHost 0.0.0.0.
         -Trigger $trigger `
         -Settings $settings `
         -Principal $principal `
-        -Description 'OpenJarvis API server (loopback default — see deploy/windows/README.md)' | Out-Null
+        -Description 'VYRON API server (loopback default — see deploy/windows/README.md)' | Out-Null
 
     Write-Ok "Task '$TaskName' registered."
     Write-Info "It will start automatically at next logon."

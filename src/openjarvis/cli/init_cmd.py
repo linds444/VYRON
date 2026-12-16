@@ -94,7 +94,7 @@ def _next_steps_text(engine: str, model: str = "") -> str:
             "     pip install vllm\n"
             "     vllm serve Qwen/Qwen3-4B\n"
             "\n"
-            "  2. In your OpenJarvis environment, try it out:\n"
+            "  2. In your VYRON environment, try it out:\n"
             '     jarvis ask "Hello"\n'
             "\n"
             "  Run `jarvis doctor` to verify your setup."

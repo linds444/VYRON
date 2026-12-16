@@ -1,3 +1,5 @@
+import { clearDrafts } from "../center/drafts";
+import { DesktopPreferences, mergeHistory } from '../center/Preferences';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Palette,
@@ -286,7 +288,10 @@ const themeOptions: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
   { value: 'system', label: 'System', icon: Monitor },
 ];
 
-export function SettingsPage() {
+export function SettingsPage({ memory = false }: { memory?: boolean } = {}) {
+  useEffect(() => {
+    if (memory) document.getElementById('memory-panel')?.scrollIntoView?.();
+  }, [memory]);
   const settings = useAppStore((s) => s.settings);
   const timeZones = useMemo(listTimeZones, []);
   const updateSettings = useAppStore((s) => s.updateSettings);
@@ -414,11 +419,12 @@ export function SettingsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `openjarvis-export-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `vyron-export-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
+  const [importMessage, setImportMessage] = useState('');
   const handleImport = () => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -426,16 +432,25 @@ export function SettingsPage() {
     input.onchange = (e) => {
       const file = (e.target as HTMLInputElement).files?.[0];
       if (!file) return;
+      if (file.size > 32 * 1024 * 1024) {
+        setImportMessage('Choose an export smaller than 32 MiB.');
+        return;
+      }
       const reader = new FileReader();
-      reader.onload = (ev) => {
+      reader.onerror = () => setImportMessage('Could not read that export.');
+      reader.onload = () => {
         try {
-          const data = JSON.parse(ev.target?.result as string);
-          if (data.version === 1) {
-            localStorage.setItem('openjarvis-conversations', JSON.stringify(data));
+          const current = JSON.parse(localStorage.getItem('openjarvis-conversations') ||
+            '{"version":1,"conversations":{},"activeId":null}');
+          const {count, store} = mergeHistory(current, JSON.parse(String(reader.result)));
+          if (count) {
+            localStorage.setItem('openjarvis-conversations', JSON.stringify(store));
             useAppStore.getState().loadConversations();
-            showSaved();
           }
-        } catch {}
+          setImportMessage(`Imported ${count} new conversations. Existing chats kept.`);
+        } catch {
+          setImportMessage('Import failed. Check the export format and available storage.');
+        }
       };
       reader.readAsText(file);
     };
@@ -450,6 +465,7 @@ export function SettingsPage() {
       return;
     }
     localStorage.removeItem('openjarvis-conversations');
+    clearDrafts();
     useAppStore.getState().loadConversations();
     setConfirmClear(false);
     showSaved();
@@ -480,6 +496,7 @@ export function SettingsPage() {
         <div className="flex flex-col gap-4">
           {/* Appearance */}
           <Section title="Appearance">
+            <DesktopPreferences />
             <SettingRow label="Theme" description="Choose how VYRON looks">
               <div className="flex gap-1 p-0.5 rounded-lg" style={{ background: 'var(--color-bg-secondary)' }}>
                 {themeOptions.map((opt) => {
@@ -903,6 +920,7 @@ export function SettingsPage() {
 
           {/* Data */}
           <Section title="Data">
+            <p role="status" className="text-xs">{importMessage || "Import a trusted VYRON or OpenJarvis JSON export. Duplicate IDs are skipped."}</p>
             <SettingRow label="Conversations" description={`${conversations.length} stored locally`}>
               <div className="flex gap-2">
                 <button
@@ -979,14 +997,14 @@ export function SettingsPage() {
           <Section title="About">
             <div className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
               <p className="mb-2">
-                <span className="font-semibold" style={{ color: 'var(--color-text)' }}>VYRON</span> — Programming abstractions for on-device AI.
+                <span className="font-semibold" style={{ color: 'var(--color-text)' }}>VYRON</span> — Your local-first desktop assistant.
               </p>
               <p className="text-xs" style={{ color: 'var(--color-text-tertiary)' }}>
                 Built independently on Stanford OpenJarvis.
               </p>
               <div className="flex gap-3 mt-3 text-xs">
                 <a
-                  href="https://openjarvis.stanford.edu/"
+                  href="https://github.com/linds444/VYRON"
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{ color: 'var(--color-accent)' }}
@@ -994,7 +1012,7 @@ export function SettingsPage() {
                   Project site
                 </a>
                 <a
-                  href="https://open-jarvis.github.io/OpenJarvis/"
+                  href="https://github.com/linds444/VYRON/blob/vyron/phase-1/DEVELOPMENT.md"
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{ color: 'var(--color-accent)' }}

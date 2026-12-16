@@ -1,6 +1,6 @@
 export function Core({ state }: { state: string }) {
   return (
-    <div className="orb">
+    <div className="orb" data-state={state}>
       <svg viewBox="0 0 720 320" aria-hidden="true">
         <defs>
           <radialGradient id="halo">
@@ -17,6 +17,7 @@ export function Core({ state }: { state: string }) {
         {Array.from({ length: 19 }, (_, i) => (
           <path
             key={i}
+            className="core-wave"
             stroke="url(#wave)"
             opacity=".47"
             strokeWidth=".85"
@@ -24,7 +25,11 @@ export function Core({ state }: { state: string }) {
             d={`M0 155 Q85 ${92 + i * 6} 145 155 T260 155 T370 155 T480 155 T590 155 T720 155`}
           />
         ))}
-        <g transform="translate(360 151)" fill="none" stroke="#40ded6">
+        <g
+          transform="translate(360 151)"
+          fill="none"
+          stroke="var(--orbit, #40ded6)"
+        >
           <g className="spin">
             {[89, 96, 111, 124, 137].map((r, i) => (
               <circle

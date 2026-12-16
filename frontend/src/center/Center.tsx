@@ -1,3 +1,7 @@
+import { coreState, signals, useDeviceCounts } from "./status";
+import { useTtsStore } from "../lib/tts";
+import { Indicator, Meter, Notice, Panel } from "./Surface";
+import { integrity } from "./Integrity";
 import { ModelGuide } from "./ModelGuide";
 import { Security } from "./Security";
 import { Voice, Vision } from "./Media";
@@ -10,7 +14,9 @@ import {
   HardDrive,
   Network,
   Gpu,
-  ArrowUpRight,
+  CalendarClock,
+  Monitor,
+  ListChecks,
   Mic,
   Camera,
   MonitorUp,
@@ -44,9 +50,23 @@ interface Metrics {
 }
 export default function Center() {
   const path = useLocation().pathname;
-  const pending = operation((s) => s.pending);
+  const { pending, paused } = operation();
+  const { approvals, listening, observing, speaking, processing, mediaError } =
+    signals();
+  const playback = useTtsStore((s) => s.state);
+  const playbackError = useTtsStore((s) => s.error);
+  const devices = useDeviceCounts();
+  const baseline = integrity();
+  const [tool, showTool] = useState<"voice" | "camera" | "screen">();
+  const logs = useAppStore((s) => s.logEntries);
+  const loading = useAppStore((s) => s.modelsLoading);
+  const loadingModel = useAppStore((s) => s.modelLoading);
+  const [samples, record] = useState<number[]>([]);
+  const [updated, stamp] = useState<Date>();
+  useEffect(() => showTool(undefined), [path]);
   const [data, set] = useState<Metrics>();
   const [agents, setAgents] = useState<ManagedAgent[]>();
+  const [healthy, health] = useState<boolean>();
   const [connected, connect] = useState<boolean>();
   const model = useAppStore((s) => s.selectedModel),
     info = useAppStore((s) => s.serverInfo),
@@ -60,16 +80,49 @@ export default function Center() {
   useEffect(() => {
     let active = true,
       timer: number;
+    let nextProbe = 0;
+    async function probe() {
+      if (Date.now() < nextProbe) return;
+      nextProbe = Date.now() + 30000;
+      try {
+        const response = await apiFetch("/health", {
+          cache: "no-store",
+          signal: AbortSignal.timeout(8000),
+        });
+        const ok =
+          response.status === 503
+            ? false
+            : response.ok && (await response.json()).status === "ok"
+              ? true
+              : undefined;
+        if (active) health(ok);
+      } catch {
+        if (active) health(undefined);
+      }
+    }
     async function refresh() {
       if (!document.hidden) {
         await Promise.allSettled([
+          probe(),
           apiFetch("/v1/center/metrics", { headers: { "X-Vyron": "1" } })
             .then((r) => {
               if (!r.ok) throw Error();
               return r.json();
             })
-            .then((d) => active && set(d))
-            .catch(() => active && set(undefined)),
+            .then((d) => {
+              if (!active) return;
+              set(d);
+              stamp(new Date());
+              if (Number.isFinite(d.cpu))
+                record((old) => [...old.slice(-29), d.cpu]);
+            })
+            .catch(() => {
+              if (active) {
+                set(undefined);
+                record([]);
+                stamp(undefined);
+              }
+            }),
           fetchServerInfo()
             .then((i) => {
               if (active) {
@@ -95,19 +148,45 @@ export default function Center() {
   const scheduled = agents?.filter(
     (a) => a.config?.schedule_type && a.config.schedule_type !== "manual",
   );
-  const state = pending
-    ? "Awaiting approval or verification"
-    : stream.isStreaming
-      ? stream.activeToolCalls.length
-        ? "Executing"
-        : "Thinking"
-      : connected === undefined
-        ? "Connecting"
-        : !connected
-          ? "Offline"
-          : model
-            ? "Idle"
-            : "No model";
+  const running = agents?.filter((a) => a.status === "running");
+  const listed = models.some((m) => m.id === model);
+  const state = coreState({
+    connected,
+    model,
+    paused,
+    approval: !!pending || !!approvals,
+    listening,
+    observing,
+    speaking: speaking || playback === "speaking",
+    running: !!running?.length || !!stream.activeToolCalls.length,
+    thinking:
+      stream.isStreaming ||
+      processing ||
+      loadingModel ||
+      playback === "loading",
+    error:
+      mediaError ||
+      !!playbackError ||
+      (connected === true && healthy === false),
+    warning: !!baseline?.changes || (!!model && !loading && !listed),
+  });
+  const deviceRows = (
+    <>
+      {(
+        [
+          ["audioinput", "Microphones"],
+          ["videoinput", "Cameras"],
+          ["audiooutput", "Audio outputs"],
+        ] as const
+      ).map(([kind, label]) => (
+        <div className="row" key={kind}>
+          {label}
+          <b>{devices?.[kind] || "Unavailable"}</b>
+        </div>
+      ))}
+      <p>Only devices visible to this app are counted.</p>
+    </>
+  );
   const engine = (
     <>
       <div className="row">
@@ -115,6 +194,40 @@ export default function Center() {
       </div>
       <div className="row">
         Selected model <b>{model || "None selected"}</b>
+      </div>
+      <div className="row">
+        Engine health{" "}
+        <Indicator
+          tone={
+            !connected || healthy === undefined
+              ? "normal"
+              : healthy
+                ? "good"
+                : "error"
+          }
+        >
+          {!connected || healthy === undefined
+            ? "Unavailable"
+            : healthy
+              ? "Healthy"
+              : "Unhealthy"}
+        </Indicator>
+      </div>
+      <div className="row">
+        Model status{" "}
+        <Indicator tone={connected && listed ? "good" : "normal"}>
+          {!connected
+            ? "Unavailable"
+            : !model
+              ? "No selection"
+              : loadingModel
+                ? "Loading"
+                : loading
+                  ? "Checking"
+                  : listed
+                    ? "Listed by provider"
+                    : "Not listed"}
+        </Indicator>
       </div>
       <div className="row">
         API connection{" "}
@@ -200,6 +313,7 @@ export default function Center() {
             Active interfaces{" "}
             <b>{data?.interfaces.join(", ") || "Unavailable"}</b>
           </div>
+          {deviceRows}
           <Link to="/vision">Camera settings ↗</Link>
         </section>
       </>
@@ -248,17 +362,25 @@ export default function Center() {
                 <div className="actions">
                   {(
                     [
-                      ["Voice", "voice", Mic],
-                      ["Camera", "vision", Camera],
-                      ["Share screen", "vision?screen", MonitorUp],
-                      ["Operator", "operator", MousePointer2],
+                      ["voice", "Voice", Mic],
+                      ["camera", "Camera", Camera],
+                      ["screen", "Share screen", MonitorUp],
                     ] as const
-                  ).map(([label, url, Icon]) => (
-                    <Link key={label} to={"/" + url}>
+                  ).map(([id, label, Icon]) => (
+                    <button
+                      key={id}
+                      aria-pressed={tool === id}
+                      aria-controls="quick-controls"
+                      onClick={() => showTool(tool === id ? undefined : id)}
+                    >
                       <Icon />
                       {label}
-                    </Link>
+                    </button>
                   ))}
+                  <Link to="/operator">
+                    <MousePointer2 />
+                    Operator
+                  </Link>
                 </div>
               </section>
               <section className="metrics">
@@ -289,45 +411,60 @@ export default function Center() {
                     ["Network", Network, data?.network],
                   ] as const
                 ).map(([label, Icon, value]) => (
-                  <div key={label} className="meter">
-                    <div>
-                      <Icon />
-                      {label}
-                      <b>
-                        {value == null
-                          ? "Unavailable"
-                          : value + (label === "Network" ? " KiB/s" : "%")}
-                      </b>
-                    </div>
-                    {label !== "Network" && (
-                      <progress
-                        aria-label={label}
-                        max="100"
-                        value={value ?? 0}
-                      />
-                    )}
-                  </div>
+                  <Meter key={label} label={label} icon={Icon} value={value} />
                 ))}
+                {samples.length > 1 && (
+                  <svg
+                    className="cpu-history"
+                    viewBox="0 0 290 40"
+                    preserveAspectRatio="none"
+                    role="img"
+                    aria-label={
+                      "CPU history, last " + samples.length + " samples"
+                    }
+                  >
+                    <polyline
+                      vectorEffect="non-scaling-stroke"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      points={samples
+                        .map(
+                          (n, i) =>
+                            (30 - samples.length + i) * 10 +
+                            "," +
+                            (38 - n * 0.36),
+                        )
+                        .join(" ")}
+                    />
+                  </svg>
+                )}
+                <small>
+                  {updated
+                    ? "CPU trend · " + updated.toLocaleTimeString()
+                    : "Metrics unavailable"}
+                </small>
               </section>
             </div>
+            <div id="quick-controls" hidden={!tool}>
+              {tool && (
+                <div className="quick-panel">
+                  <button onClick={() => showTool(undefined)}>
+                    Close controls
+                  </button>
+                  {tool === "voice" ? (
+                    <Voice />
+                  ) : (
+                    <Vision key={tool} source={tool} />
+                  )}
+                </div>
+              )}
+            </div>
             <div className="bottomgrid">
-              <section>
-                <h2>
-                  <Cpu /> AI Core
-                  <Link aria-label="Open AI Core" to="/core">
-                    <ArrowUpRight />
-                  </Link>
-                </h2>
+              <Panel icon={Cpu} title="AI Core" to="/core">
                 {engine}
-              </section>
-              <section>
-                <h2>
-                  <Clock3 />
-                  Recent activity
-                  <Link aria-label="Open activity log" to="/logs">
-                    <ArrowUpRight />
-                  </Link>
-                </h2>
+              </Panel>
+              <Panel icon={Clock3} title="Recent chats" to="/chat">
                 {history.slice(0, 3).map((c) => (
                   <Link
                     className="row"
@@ -341,29 +478,89 @@ export default function Center() {
                     {new Date(c.updatedAt).toLocaleDateString()}
                   </Link>
                 ))}
-                {!history.length && <p>No conversations yet</p>}
+                {!history.length && (
+                  <Notice kind="empty">No conversations yet</Notice>
+                )}
                 <Link to="/chat">Open chat ↗</Link>
-              </section>
-              <section>
-                <h2>
-                  <ShieldCheck />
-                  Operations
-                  <Link aria-label="View tasks" to="/tasks">
-                    <ArrowUpRight />
-                  </Link>
-                </h2>
+              </Panel>
+              <Panel title="Operations" icon={ListChecks} to="/tasks">
                 <div className="row">
-                  Running agents{" "}
-                  <b>
-                    {agents?.filter((a) => a.status === "running").length ??
-                      "Unavailable"}
-                  </b>
+                  Running agents <b>{running?.length ?? "Unavailable"}</b>
                 </div>
+                {running?.map((a) => (
+                  <p key={a.id}>{a.name}</p>
+                ))}
                 <div className="row">
                   Scheduled <b>{scheduled?.length ?? "Unavailable"}</b>
                 </div>
-                <Link to="/security">Security overview ↗</Link>
-              </section>
+                <div className="row">
+                  Chat{" "}
+                  <b>
+                    {stream.isStreaming ? stream.phase || "Streaming" : "Idle"}
+                  </b>
+                </div>
+                <button
+                  onClick={() =>
+                    window.dispatchEvent(new Event("vyron-review"))
+                  }
+                >
+                  Approvals · {approvals ?? "Unavailable"}
+                </button>
+              </Panel>
+              <Panel title="Security" icon={ShieldCheck} to="/security">
+                <Indicator tone={baseline?.changes ? "warning" : "normal"}>
+                  {baseline
+                    ? baseline.changes + " file differences"
+                    : "No folder baseline"}
+                </Indicator>
+                {baseline && (
+                  <p>
+                    Last comparison ·{" "}
+                    {new Date(baseline.checked).toLocaleString()}
+                  </p>
+                )}
+                <p>Manual folder checks only</p>
+                <Link to="/security">Review security ↗</Link>
+              </Panel>
+              <Panel title="Devices" icon={Monitor} to="/devices">
+                {deviceRows}
+              </Panel>
+              <Panel title="Recent activity" icon={Activity} to="/logs">
+                {logs
+                  .slice(-4)
+                  .reverse()
+                  .map((entry, i) => (
+                    <div className="row" key={i}>
+                      <Indicator
+                        tone={
+                          entry.level === "error"
+                            ? "error"
+                            : entry.level === "warn"
+                              ? "warning"
+                              : "normal"
+                        }
+                      >
+                        {entry.category} · {entry.level}
+                      </Indicator>
+                      <time>
+                        {new Date(entry.timestamp).toLocaleTimeString()}
+                      </time>
+                    </div>
+                  ))}
+                {!logs.length && (
+                  <Notice kind="empty">No session events yet</Notice>
+                )}
+                <Link to="/logs">View event details ↗</Link>
+              </Panel>
+              {!!scheduled?.length && (
+                <Panel
+                  title="Upcoming schedules"
+                  icon={CalendarClock}
+                  to="/tasks"
+                >
+                  {tasks}
+                </Panel>
+              )}
             </div>
           </>
         )}
