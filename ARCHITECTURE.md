@@ -11,3 +11,13 @@ Keep openjarvis imports, jarvis executable, data directories, deep links, keyrin
 ## Baseline environment
 
 Linux x86_64, three available CPUs and 9.7 GiB reported RAM. No access to the owner's Mac, macOS architecture or Windows runner. Node 24.22.3, Python 3.12 and Cargo 1.89. Original Vite returned HTML on loopback, 161 tests passed and build:tauri succeeded with chunk warnings. jarvis serve required a writable HOME and then stopped with no inference engine. Offline pytest started with two workers and showed failures before edits. See TESTING.md for results.
+
+## Phase 1 extension points
+
+The command center occupies the index route. Chat is at /chat. The existing store still owns selection, conversations, streaming and logs. The shared shell mounts navigation, global stop, approval bell and command palette. The original dashboard remains at /dashboard. Lazy routes isolate chat, agents, integrations, logs and charts from startup. The SVG core uses transform animation and static geometry.
+
+The FastAPI router under /v1/center serves cached metrics, an on-demand host snapshot, isolated Ruff analysis and a single-frame local Ollama request. The diagnostics entry point mounts only this router. The main server retains its authentication middleware. No routine polls transmit screen or audio data.
+
+The desktop extension uses typed TypeScript action IDs and a separate Rust allowlist in actions.rs. operator.rs serializes execution, prompts through the OS and owns a cancellation generation. There is no arbitrary argument field. macOS uses fixed AppleScript and System Events. Windows uses fixed PowerShell programs and UI Automation. The web app cannot dispatch through the HTTP service. Existing agents do not acquire these privileges. The session audit records action identifiers, per-request UUIDs and status, excluding native output.
+
+Capture follows a user action. An epoch invalidates pending permission grants on stop or navigation. Snapshot creation downsizes locally and ends the stream. A separate action allows one frame to reach a local model. The Calculator observation workflow checks the native process separately from measuring changes in a small luminance sample. A change alone cannot establish which app is visible.
