@@ -288,7 +288,10 @@ const themeOptions: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
   { value: 'system', label: 'System', icon: Monitor },
 ];
 
-export function SettingsPage() {
+export function SettingsPage({ memory = false }: { memory?: boolean } = {}) {
+  useEffect(() => {
+    if (memory) document.getElementById('memory-panel')?.scrollIntoView?.();
+  }, [memory]);
   const settings = useAppStore((s) => s.settings);
   const timeZones = useMemo(listTimeZones, []);
   const updateSettings = useAppStore((s) => s.updateSettings);

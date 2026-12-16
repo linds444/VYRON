@@ -66,9 +66,37 @@ export function Layout() {
   const [query, setQuery] = useState("");
   useEffect(() => {
     if (innerWidth < 760) useAppStore.getState().setSidebarOpen(false);
-    if (pathname === "/memory")
-      document.getElementById("memory-panel")?.scrollIntoView();
+    document.title =
+      (modules.find(([path]) => "/" + path === pathname)?.[1] ?? "VYRON") +
+      " · VYRON";
   }, [pathname]);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 759px)");
+    function resize() {
+      useAppStore
+        .getState()
+        .setSidebarOpen(
+          !media.matches && localStorage.getItem("vx-sidebar") !== "closed",
+        );
+    }
+    function escape(e: KeyboardEvent) {
+      if (
+        e.key === "Escape" &&
+        media.matches &&
+        !useAppStore.getState().commandPaletteOpen
+      ) {
+        useAppStore.getState().setSidebarOpen(false);
+        document.getElementById("navigation-toggle")?.focus();
+      }
+    }
+    resize();
+    media.addEventListener("change", resize);
+    window.addEventListener("keydown", escape);
+    return () => {
+      media.removeEventListener("change", resize);
+      window.removeEventListener("keydown", escape);
+    };
+  }, []);
   return (
     <div className={"vx " + (open ? "expanded" : "collapsed")}>
       {open && (
@@ -83,7 +111,7 @@ export function Layout() {
           <img src="/vyron.svg" alt="" width="32" />
           VYRON
         </div>
-        <nav>
+        <nav id="modules" aria-label="Main navigation">
           {modules.map(([path, name, Icon], i) => (
             <div key={path}>
               {[0, 7, 12].includes(i) && (
@@ -91,7 +119,14 @@ export function Layout() {
                   {i === 0 ? "Workspace" : i === 7 ? "Management" : "System"}
                 </small>
               )}
-              <NavLink end to={"/" + path}>
+              <NavLink
+                end
+                to={"/" + path}
+                onClick={() => {
+                  if (innerWidth < 760)
+                    useAppStore.getState().setSidebarOpen(false);
+                }}
+              >
                 <Icon size={17} />
                 {name}
               </NavLink>
@@ -125,10 +160,21 @@ export function Layout() {
       <main>
         <OperatorStatus stop={stopAll} />
         <header className="bar">
-          <button aria-label="Toggle navigation" onClick={toggle}>
+          <button
+            id="navigation-toggle"
+            aria-controls="modules"
+            aria-expanded={open}
+            aria-label="Toggle navigation"
+            onClick={() => {
+              if (innerWidth >= 760)
+                localStorage.setItem("vx-sidebar", open ? "closed" : "open");
+              toggle();
+            }}
+          >
             <PanelLeft size={18} />
           </button>
           <button
+            aria-keyshortcuts="Control+k Meta+k"
             className="command"
             onClick={() => useAppStore.getState().setCommandPaletteOpen(true)}
           >

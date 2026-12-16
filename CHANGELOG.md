@@ -6,6 +6,10 @@
 
 Added shared panels, notices, status indicators and validated meters. Updated light and dark surfaces, responsive chat, focus and reduced motion. The web build and 25 interface tests passed. Physical scaling checks remain.
 
+### Milestone 4
+
+Added keyboard module search, safe empty results, focus handling, responsive navigation, persistent desktop sidebar choice and reliable Memory routing. Four targeted navigation and Settings tests passed after correcting a router dependency. OS shortcut conflicts still require device checks.
+
 ### Milestone 2
 
 Branded the boot screen, About links, installed description and CLI surfaces. Kept package names, keyring service, upstream analytics disclosure and legacy schemes compatible. CLI tests passed 852 cases with one skip. The desktop web build passed. Physical install review is pending.

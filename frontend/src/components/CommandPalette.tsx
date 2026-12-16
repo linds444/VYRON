@@ -1,5 +1,5 @@
 import { modules } from "../center/Shell";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Search, Cpu, X, Download, Loader2, Trash2, Check, Cloud, Key, Eye, EyeOff } from 'lucide-react';
 import { useAppStore } from '../lib/store';
@@ -87,6 +87,7 @@ const CLOUD_PROVIDERS: CloudProvider[] = [
 type Tab = 'installed' | 'catalogue' | 'cloud';
 
 export function CommandPalette() {
+  const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [tab, setTab] = useState<Tab>('installed');
@@ -136,7 +137,9 @@ export function CommandPalette() {
     : []; // cloud tab doesn't use filtered
 
   useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
     inputRef.current?.focus();
+    return () => previous?.focus();
   }, []);
 
   useEffect(() => {
@@ -255,19 +258,29 @@ export function CommandPalette() {
     if (draft.trim()) void handleSaveKey(provider, draft);
   };
 
+  const term = query.trim().toLowerCase();
+  const commands = tab === 'installed' && term
+    ? modules.filter(([path, label]) => (path + ' ' + label).toLowerCase().includes(term))
+    : [];
+  const total = commands.length + filtered.length;
+  useEffect(() => {
+    document.getElementById('command-item-' + selectedIdx)?.scrollIntoView?.({block: 'nearest'});
+  }, [selectedIdx]);
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      setCommandPaletteOpen(false);
-    } else if (e.key === 'ArrowDown') {
+    if (e.nativeEvent.isComposing || tab !== 'installed' || !total) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      setSelectedIdx((i) => Math.min(i + 1, filtered.length - 1));
-    } else if (e.key === 'ArrowUp') {
+      setSelectedIdx(i => (i + (e.key === 'ArrowDown' ? 1 : -1) + total) % total);
+    } else if (e.key === 'Enter') {
       e.preventDefault();
-      setSelectedIdx((i) => Math.max(i - 1, 0));
-    } else if (e.key === 'Enter' && tab === 'installed' && filtered.length > 0) {
-      e.preventDefault();
-      const model = filtered[selectedIdx] as (typeof models)[number];
-      handleSelect(model.id, model.owned_by);
+      const command = commands[selectedIdx];
+      if (command) {
+        setCommandPaletteOpen(false);
+        navigate('/' + command[0]);
+        return;
+      }
+      const model = filtered[selectedIdx - commands.length] as (typeof models)[number];
+      if (model) handleSelect(model.id, model.owned_by);
     }
   };
 
@@ -279,13 +292,22 @@ export function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh]"
+      role="dialog" aria-label="Models and commands" aria-modal="true"
+      onKeyDown={e => {
+        if (e.key === 'Escape') setCommandPaletteOpen(false);
+        if (e.key !== 'Tab') return;
+        const items = e.currentTarget.querySelectorAll<HTMLElement>('a[href],button:enabled,input:enabled,select:enabled');
+        const first = items[0], last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+        if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+      }}
+      className="fixed inset-0 z-50 flex items-start justify-center pt-[8vh] px-3"
       onClick={() => setCommandPaletteOpen(false)}
     >
       <div className="fixed inset-0" style={{ background: 'rgba(0,0,0,0.5)' }} />
 
       <div
-        className="relative w-full max-w-lg rounded-xl overflow-hidden"
+        className="relative w-full max-w-lg rounded-xl max-h-[85vh] overflow-y-auto"
         style={{
           background: 'var(--color-surface)',
           border: '1px solid var(--color-border)',
@@ -320,6 +342,8 @@ export function CommandPalette() {
             <Search size={18} style={{ color: 'var(--color-text-tertiary)' }} />
             <input
               ref={inputRef}
+              aria-label="Search models and commands"
+              aria-activedescendant={tab === 'installed' && total ? 'command-item-' + selectedIdx : undefined}
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -329,7 +353,7 @@ export function CommandPalette() {
               style={{ color: 'var(--color-text)' }}
             />
             <button
-              onClick={() => setCommandPaletteOpen(false)}
+              aria-label="Close commands" onClick={() => setCommandPaletteOpen(false)}
               className="p-1 rounded cursor-pointer"
               style={{ color: 'var(--color-text-tertiary)' }}
             >
@@ -338,10 +362,14 @@ export function CommandPalette() {
           </div>
         )}
 
-        {tab === "installed" && query.trim() && (
-          <div className="flex flex-wrap gap-2 px-4 text-sm" style={{color:"var(--color-accent)"}}>
-            {modules.filter(([,name])=>name.toLowerCase().includes(query.trim().toLowerCase())).map(([path,name])=>
-              <Link className="py-2" key={path} to={"/"+path} onClick={()=>setCommandPaletteOpen(false)}>Open {name} ↗</Link>)}
+        {commands.length > 0 && (
+          <div className="max-h-48 overflow-auto px-2 py-1 text-sm">
+            {commands.map(([path,name,Icon],idx) =>
+              <Link key={path} id={'command-item-' + idx} className="flex items-center gap-3 rounded-md p-2"
+                style={{color:'var(--color-accent)',background:idx === selectedIdx ? 'var(--color-accent-subtle)' : undefined}}
+                to={'/' + path} onMouseEnter={() => setSelectedIdx(idx)} onClick={() => setCommandPaletteOpen(false)}>
+                <Icon size={16}/> Open {name}
+              </Link>)}
           </div>
         )}
         {/* Status messages */}
@@ -364,7 +392,7 @@ export function CommandPalette() {
         {/* Results */}
         <div className="max-h-[400px] overflow-y-auto py-2">
           {tab === 'installed' ? (
-            filtered.length === 0 ? (
+            filtered.length === 0 ? commands.length ? null : (
               <div className="px-4 py-6 text-center text-sm" style={{ color: 'var(--color-text-tertiary)' }}>
                 {models.length === 0
                   ? 'No models available — switch to "Download" to get started'
@@ -373,14 +401,15 @@ export function CommandPalette() {
             ) : (
               (filtered as typeof models).map((model, idx) => {
                 const isActive = model.id === selectedModel;
-                const isSelected = idx === selectedIdx;
+                const isSelected = idx + commands.length === selectedIdx;
                 const isDeleting = deleting === model.id;
                 return (
                   <div
                     key={model.id}
+                    id={'command-item-' + (idx + commands.length)}
                     className="flex items-center gap-3 w-full px-4 py-2.5 transition-colors"
                     style={{ background: isSelected ? 'var(--color-bg-secondary)' : 'transparent' }}
-                    onMouseEnter={() => setSelectedIdx(idx)}
+                    onMouseEnter={() => setSelectedIdx(idx + commands.length)}
                   >
                     <button
                       onClick={() => handleSelect(model.id, model.owned_by)}
