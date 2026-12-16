@@ -1,3 +1,4 @@
+import { useDraft } from '../../center/drafts';
 import {useTtsStore as voicePlayback} from "../../lib/tts"
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { Send, Square, Paperclip, Search } from 'lucide-react';
@@ -82,13 +83,13 @@ function useResearchCorpusSync(enabled: boolean): {
 }
 
 export function InputArea() {
-  const [input, setInput] = useState('');
   const attachment = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const activeId = useAppStore((s) => s.activeId);
+  const [input,setInput] = useDraft(activeId);
   const selectedModel = useAppStore((s) => s.selectedModel);
   const streamState = useAppStore((s) => s.streamState);
   const messages = useAppStore((s) => s.messages);

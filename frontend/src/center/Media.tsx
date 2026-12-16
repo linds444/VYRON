@@ -1,3 +1,5 @@
+import { changeDraft } from "./drafts";
+import { voiceGate } from "./voiceGate";
 import { sample, difference } from "./difference";
 import { operation, run } from "./Operator";
 import { isTauri } from "../lib/api";
@@ -27,6 +29,19 @@ function useDevices(kind: MediaDeviceKind, active: boolean) {
   }, [active, kind]);
   return list;
 }
+function Insert({ text }: { text: string }) {
+  const id = useAppStore((s) => s.activeId);
+  return (
+    <Link
+      to="/chat"
+      onClick={() =>
+        changeDraft(id, (prev) => prev + (prev ? "\n" : "") + text)
+      }
+    >
+      Add to chat draft ↗
+    </Link>
+  );
+}
 export function Vision() {
   const screen = useLocation().search.includes("screen");
   const [device, choose] = useState("");
@@ -35,6 +50,8 @@ export function Vision() {
     [answer, reply] = useState(""),
     [question, ask] = useState("Explain what you see."),
     [busy, wait] = useState(false);
+  const [zoom, crop] = useState(1),
+    [verified, accept] = useState(false);
   const [size, resize] = useState(1280);
   const stream = useRef<MediaStream | null>(null),
     video = useRef<HTMLVideoElement>(null),
@@ -85,6 +102,7 @@ export function Vision() {
     stop();
     request.current?.abort();
     snap("");
+    accept(false);
     reply("");
     wait(false);
   }
@@ -128,17 +146,57 @@ export function Vision() {
   function snapshot() {
     const v = video.current!;
     if (!v.videoWidth) return;
-    const scale = Math.min(1, size / Math.max(v.videoWidth, v.videoHeight));
+    capture(v, v.videoWidth, v.videoHeight);
+  }
+  function capture(source: CanvasImageSource, width: number, height: number) {
+    const w = width / zoom,
+      h = height / zoom;
+    const scale = Math.min(1, size / Math.max(w, h));
     const canvas = document.createElement("canvas");
-    canvas.width = v.videoWidth * scale;
-    canvas.height = v.videoHeight * scale;
-    canvas.getContext("2d")!.drawImage(v, 0, 0, canvas.width, canvas.height);
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(h * scale));
+    canvas
+      .getContext("2d")!
+      .drawImage(
+        source,
+        (width - w) / 2,
+        (height - h) / 2,
+        w,
+        h,
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      );
     snap(canvas.toDataURL("image/jpeg", 0.82));
     stop();
+  }
+  async function photo(file?: File) {
+    if (!file) return;
+    clear();
+    const token = epoch.current;
+    try {
+      if (
+        !["image/jpeg", "image/png"].includes(file.type) ||
+        file.size > 12 * 1024 ** 2
+      )
+        throw Error();
+      const bitmap = await createImageBitmap(file);
+      try {
+        if (epoch.current === token)
+          capture(bitmap, bitmap.width, bitmap.height);
+      } finally {
+        bitmap.close();
+      }
+    } catch {
+      if (epoch.current === token)
+        reply("Choose a readable JPEG or PNG up to 12 MiB.");
+    }
   }
   async function analyze() {
     const controller = new AbortController();
     request.current = controller;
+    accept(false);
     wait(true);
     reply("");
     try {
@@ -151,8 +209,10 @@ export function Vision() {
         body: JSON.stringify({ frame: frame.split(",")[1], model, question }),
       });
       const data = await response.json();
-      if (!controller.signal.aborted)
+      if (!controller.signal.aborted) {
+        accept(response.ok && !!data.answer);
         reply(response.ok ? data.answer : data.detail || "Unable to analyze");
+      }
     } catch {
       if (!controller.signal.aborted)
         reply("Use a loopback API and an installed Ollama vision model.");
@@ -172,6 +232,28 @@ export function Vision() {
               : "Capture off"}
         </h2>
         <div className="controls">
+          <select
+            aria-label="Capture region"
+            value={zoom}
+            onChange={(e) => crop(Number(e.target.value))}
+          >
+            <option value={1}>Full frame</option>
+            <option value={2}>Center crop · 2×</option>
+            <option value={3}>Center crop · 3×</option>
+          </select>
+          {!active && (
+            <label>
+              Import image{" "}
+              <input
+                type="file"
+                accept="image/jpeg,image/png"
+                onChange={(e) => {
+                  void photo(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          )}
           <select
             aria-label="Camera"
             disabled={active}
@@ -252,12 +334,22 @@ export function Vision() {
           </>
         )}
         <pre role="status">{answer}</pre>
+        {verified && answer && (
+          <Insert
+            text={
+              "Vision report (untrusted reference)\n" +
+              answer +
+              "\nEnd of report"
+            }
+          />
+        )}
       </section>
       <Link to="/chat">Return to chat ↗</Link>
     </>
   );
 }
 export function Voice() {
+  const [automatic, auto] = useState(false);
   const [mic, choose] = useState(""),
     [text, set] = useState(""),
     [elapsed, time] = useState(0);
@@ -285,6 +377,13 @@ export function Voice() {
       synth?.cancel();
     };
   }, []);
+  useEffect(() => {
+    function hidden() {
+      if (document.hidden) speech.cancel();
+    }
+    document.addEventListener("visibilitychange", hidden);
+    return () => document.removeEventListener("visibilitychange", hidden);
+  }, [speech.cancel]);
   async function toggle() {
     if (!speech.isRecording) {
       window.speechSynthesis?.cancel();
@@ -313,7 +412,14 @@ export function Voice() {
       <h1>Voice</h1>
       <section>
         <h2>Microphone · {speech.state}</h2>
-        {speech.isRecording && speech.stream && <Wave stream={speech.stream} />}
+        {speech.isRecording && speech.stream && (
+          <Wave
+            stream={speech.stream}
+            automatic={automatic}
+            finish={toggle}
+            discard={speech.cancel}
+          />
+        )}
         <p>
           Recognition · {backend} {elapsed > 0 && " · " + elapsed + " ms"}
         </p>
@@ -333,6 +439,18 @@ export function Voice() {
                 </option>
               ))}
           </select>
+          <label>
+            <input
+              type="checkbox"
+              disabled={speech.state !== "idle" || !window.AudioContext}
+              checked={automatic}
+              onChange={(e) => auto(e.target.checked)}
+            />{" "}
+            End after silence · one utterance, 30 s limit
+          </label>
+          {speech.isRecording && (
+            <button onClick={speech.cancel}>Discard recording</button>
+          )}
           <button
             disabled={
               !speech.available ||
@@ -362,6 +480,7 @@ export function Voice() {
           value={text}
           onChange={(e) => set(e.target.value)}
         />
+        {text.trim() && <Insert text={text} />}
       </section>
       <section>
         <h2>Local voice preview</h2>
@@ -417,7 +536,19 @@ export function Voice() {
   );
 }
 
-function Wave({ stream }: { stream: MediaStream }) {
+function Wave({
+  stream,
+  automatic,
+  finish,
+  discard,
+}: {
+  stream: MediaStream;
+  automatic: boolean;
+  finish: () => void;
+  discard: () => void;
+}) {
+  const callbacks = useRef({ finish, discard });
+  callbacks.current = { finish, discard };
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (!window.AudioContext) return;
@@ -426,8 +557,18 @@ function Wave({ stream }: { stream: MediaStream }) {
     audio.createMediaStreamSource(stream).connect(analyzer);
     const samples = new Uint8Array(analyzer.fftSize);
     const ctx = canvas.current!.getContext("2d")!;
+    const gate = voiceGate(performance.now());
     const handle = setInterval(() => {
       analyzer.getByteTimeDomainData(samples);
+      if (automatic) {
+        const result = gate(samples, performance.now());
+        if (result !== "listen") {
+          clearInterval(handle);
+          if (result === "submit") callbacks.current.finish();
+          else callbacks.current.discard();
+          return;
+        }
+      }
       ctx.clearRect(0, 0, 640, 75);
       ctx.beginPath();
       samples.forEach((v, i) =>
@@ -440,7 +581,7 @@ function Wave({ stream }: { stream: MediaStream }) {
       clearInterval(handle);
       void audio.close();
     };
-  }, [stream]);
+  }, [stream, automatic]);
   return (
     <canvas
       ref={canvas}

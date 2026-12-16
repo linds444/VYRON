@@ -473,3 +473,7 @@ Added activation key selection, emergency availability, window restore, history 
 ### Operator extensions
 
 Added a second native mode check, revocation on Stop, Calculator focus, layout and digit 7, application inventory, two-step inspection and bounded local event history. Linux policy tests and frontend checks passed. OS interaction and display outcomes await hardware checks.
+
+### Voice, vision and chat
+
+Added foreground amplitude-based silence detection with a 30-second cap, cancellation handling, JPEG and PNG intake, center crops and reviewable per-conversation draft insertion. Desktop web build and 176 frontend tests passed. No live microphone, wake word or camera validation.
