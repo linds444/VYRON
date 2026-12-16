@@ -2,6 +2,8 @@
 
 ## VYRON Phase 1 development preview
 
+The desktop revision 344be199 passed macOS ARM64 and Windows x64 packaging. See [verification and downloads](TESTING.md#current-development-packages) for build evidence and physical acceptance gaps.
+
 - Recorded the OpenJarvis baseline at 6643147c. Retained the Apache license, upstream guide, package namespace, storage paths and CLI compatibility.
 - Rebranded desktop setup, bundle, program metadata, icons, overlay, tray, release aliases, web manifest, main CLI and assistant defaults. Disabled automatic update checks pending fork-specific signing.
 - Added the command center, resource sampling, local diagnostics service, navigation, global command search, settings and performance links. Moved the existing chat to /chat and retained history, conversations, connectors, model management, agents and streaming.

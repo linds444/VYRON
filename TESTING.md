@@ -1,5 +1,18 @@
 # Verification record
 
+## Current development packages
+
+[Platform run 49843068082](https://github.com/linds444/VYRON/actions/runs/49843068082) succeeded at [344be199](https://github.com/linds444/VYRON/commit/344be1991715823d4b982badea627a3a066582c1). Windows passed on the first attempt. GitHub had no macOS runner available on that attempt. The Mac rerun passed. Both platforms ran frontend tests, the webview build, Rust library tests and Tauri packaging. GitHub reported both archives available at verification with 14-day retention. Repository access may be required.
+
+| Platform | Package | Archive bytes |
+| --- | --- | ---: |
+| macOS ARM64 | [VYRON.app](https://github.com/linds444/VYRON/actions/runs/49843068082/artifacts/17042334814) | 9,311,708 |
+| Windows x64 | [VYRON NSIS installer](https://github.com/linds444/VYRON/actions/runs/49843068082/artifacts/17021329928) | 6,820,423 |
+
+The newer branch changes add the verification script, tests and documentation. Desktop sources match the package revision. These builds lack production signing and notarization. Installation, real desktop interaction, camera, microphone and model operation remain unverified on target devices.
+
+The final Linux offline run with the acceptance script tests passed **10,217 tests**, skipped 76 and emitted 604 warnings in 142.57 seconds. The frontend passed **185 tests**. Ruff lint and formatting passed on src, tests and scripts/verify_phase_one.py. Live, cloud and hub tests were excluded. The model registries returned HTTP 403 in this workspace.
+
 ## Local baseline and regression comparison
 
 The initial checkout was 6643147c. Linux x86_64, three logical CPUs visible, 9.7 GiB RAM reported, Python 3.12, Node 24.22.3 and Rust 1.89. The user's Mac was not connected. This workspace could not infer the Mac's architecture.
@@ -35,7 +48,7 @@ All 50 targeted launcher and connector tests passed. A subsequent offline run pa
 
 The local acceptance command in [Development](DEVELOPMENT.md) passed diagnostics, process inspection and Ruff redaction against a running Linux service. Its two media tests use simulated HTTP responses. Neither is evidence of a live model or physical device.
 
-## Desktop CI
+## Earlier desktop CI
 
 [Run 49666122603](https://github.com/linds444/VYRON/actions/runs/49666122603) at 4594750c passed npm ci, frontend tests, frontend build, Rust library tests and Tauri production packaging on both macos-latest (.app) and windows-latest (NSIS). No signed release, DMG, MSI, notarization, manual Windows test or manual macOS test was performed. [Run 49706663523](https://github.com/linds444/VYRON/actions/runs/49706663523) at dee3f363 passed both platform jobs, including the Rust tests and package upload. GitHub reported the following artifacts available for 14 days.
 
