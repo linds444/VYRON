@@ -477,3 +477,7 @@ Added a second native mode check, revocation on Stop, Calculator focus, layout a
 ### Voice, vision and chat
 
 Added foreground amplitude-based silence detection with a 30-second cap, cancellation handling, JPEG and PNG intake, center crops and reviewable per-conversation draft insertion. Desktop web build and 176 frontend tests passed. No live microphone, wake word or camera validation.
+
+### CI repairs
+
+Updated semver to 6.3.2 without audit exceptions. Corrected contradictory assistant identity text. Local npm audit reported zero findings and 125 configuration tests passed.
