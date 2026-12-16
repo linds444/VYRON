@@ -469,3 +469,7 @@ existing 30+ benchmark suite.
 ### Desktop preferences and installation
 
 Added activation key selection, emergency availability, window restore, history merge and fork installer defaults. All 67 deployment tests and 14 targeted UI tests passed on Linux. The desktop web build passed. Native install and OS shortcut behavior still need platform checks.
+
+### Operator extensions
+
+Added a second native mode check, revocation on Stop, Calculator focus, layout and digit 7, application inventory, two-step inspection and bounded local event history. Linux policy tests and frontend checks passed. OS interaction and display outcomes await hardware checks.

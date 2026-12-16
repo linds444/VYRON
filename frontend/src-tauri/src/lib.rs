@@ -3486,6 +3486,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             preferences::desktop_bindings,
             operator::run_operator,
+            operator::set_assisted,
             operator::stop_operator,
             get_setup_status,
             get_api_base,

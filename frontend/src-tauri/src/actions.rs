@@ -7,10 +7,21 @@ pub struct Plan {
 }
 
 pub fn plan(platform: &str, id: &str, assisted: bool) -> Result<Plan, &'static str> {
-    if !assisted && id.starts_with("app.open.") {
+    if !assisted
+        && !matches!(
+            id,
+            "app.list" | "window.list" | "accessibility.inspect" | "security.status"
+        )
+    {
         return Err("Observe mode blocks application control");
     }
     let preview = match id {
+        "app.list" => "List applications registered in Start or the Applications folders",
+        "calculator.focus" => "Bring Calculator to the foreground",
+        "calculator.layout" => "Move Calculator to (80, 80) and request a 420 × 580 window",
+        "calculator.seven" => {
+            "Press digit 7 once in Calculator. This changes the current calculation."
+        }
         "app.open.calculator" => "Launch Calculator and verify its process",
         "app.open.editor" => "Launch TextEdit or Notepad and verify its process",
         "window.list" => "Read visible application and window titles",
@@ -51,13 +62,58 @@ end repeat
 return output
 end tell"#
                 }
-                _ => {
+                "app.list" => r#"do shell script "/bin/ls -1 /Applications /System/Applications""#,
+                "calculator.focus" => {
+                    r#"tell application "System Events"
+set targetApp to first application process whose bundle identifier is "com.apple.calculator"
+set frontmost of targetApp to true
+delay 0.2
+if not (frontmost of targetApp) then error "Focus unavailable"
+return "Calculator focused"
+end tell"#
+                }
+                "calculator.layout" => {
+                    r#"tell application "System Events"
+set targetApp to first application process whose bundle identifier is "com.apple.calculator"
+tell front window of targetApp
+set position to {80, 80}
+set size to {420, 580}
+delay 0.2
+set {x, y} to position
+set {w, h} to size
+return "Observed position " & x & ", " & y & " and size " & w & " × " & h
+end tell
+end tell"#
+                }
+                "calculator.seven" => {
+                    r#"tell application "System Events"
+set targetApp to first application process whose bundle identifier is "com.apple.calculator"
+repeat with e in entire contents of front window of targetApp
+if role of e is "AXButton" and name of e is "7" and enabled of e then
+perform action "AXPress" of e
+return "AXPress returned. Check the display."
+end if
+end repeat
+error "Digit unavailable"
+end tell"#
+                }
+                "security.status" => {
                     r#"return (do shell script "/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate") & linefeed & (do shell script "/usr/bin/fdesetup status")"#
                 }
+                _ => return Err("Unsupported action"),
             };
             ("/usr/bin/osascript", vec!["-e", script])
         }
         "windows" => {
+            macro_rules! calculator {
+                ($body:literal) => {concat!(r#"$ErrorActionPreference='Stop'
+Add-Type -AssemblyName UIAutomationClient
+$p = Get-Process CalculatorApp,Calculator -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
+if (!$p -or $p.Path -notlike "$env:ProgramFiles\WindowsApps\Microsoft.WindowsCalculator_*\Calculator*.exe") {exit 1}
+$root=[System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
+if ($root.Current.ProcessId -ne $p.Id) {exit 1}
+"#,$body)};
+            }
             let script = match id {
                 "app.open.calculator" => r#"Start-Process "$env:SystemRoot\System32\calc.exe"; Start-Sleep -Milliseconds 900; Get-Process CalculatorApp,Calculator -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty ProcessName"#,
                 "app.open.editor" => r#"Start-Process "$env:SystemRoot\System32\notepad.exe"; Start-Sleep -Milliseconds 900; Get-Process notepad | Select-Object -First 1 -ExpandProperty ProcessName"#,
@@ -67,7 +123,24 @@ $p = Get-Process CalculatorApp,Calculator -ErrorAction SilentlyContinue | Where-
 if (!$p) {exit 1}
 $root=[System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
 $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | Select-Object -First 150 | ForEach-Object {$_.Current | Select-Object Name,LocalizedControlType,IsEnabled,BoundingRectangle} | Out-String"#,
-                _ => "Get-NetFirewallProfile | Select-Object Name,Enabled | Out-String; Get-BitLockerVolume | Select-Object MountPoint,ProtectionStatus | Out-String",
+                "calculator.focus" => calculator!(r#"$root.SetFocus()
+Start-Sleep -Milliseconds 200
+if ([System.Windows.Automation.AutomationElement]::FocusedElement.Current.ProcessId -ne $p.Id) {exit 1}
+'Calculator focused'"#),
+                "calculator.layout" => calculator!(r#"$t=$root.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
+if (!$t.Current.CanMove -or !$t.Current.CanResize) {exit 1}
+$t.Move(80,80)
+$t.Resize(420,580)
+Start-Sleep -Milliseconds 200
+$root.Current.BoundingRectangle.ToString()"#),
+                "calculator.seven" => calculator!(r#"$condition=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty,'num7Button')
+$b=$root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$condition)
+if (!$b.Current.IsEnabled) {exit 1}
+$b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+'Invoke returned. Check the display.'"#),
+                "app.list" => "Get-StartApps | Select-Object -First 300 -ExpandProperty Name",
+                "security.status" => "Get-NetFirewallProfile | Select-Object Name,Enabled | Out-String; Get-BitLockerVolume | Select-Object MountPoint,ProtectionStatus | Out-String",
+                _ => return Err("Unsupported action"),
             };
             (
                 r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
@@ -89,7 +162,17 @@ mod tests {
     #[test]
     fn closed_policy() {
         for platform in ["macos", "windows"] {
-            assert!(plan(platform, "app.open.editor", false).is_err());
+            for id in [
+                "app.open.editor",
+                "app.open.calculator",
+                "calculator.focus",
+                "calculator.layout",
+                "calculator.seven",
+            ] {
+                assert!(plan(platform, id, false).is_err());
+                assert!(plan(platform, id, true).is_ok());
+            }
+            assert!(plan(platform, "app.list", false).is_ok());
             assert!(plan(platform, "app.open.editor", true).is_ok());
             assert!(plan(platform, "window.list", false).is_ok());
             assert!(plan(platform, "app.open.editor; cmd", true).is_err());

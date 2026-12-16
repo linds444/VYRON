@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Center from "./Center";
 import { Vision, Voice } from "./Media";
-import { run, operation, stopNative } from "./Operator";
+import { run, operation, stopNative, inspectCalculator } from "./Operator";
 import { invoke } from "@tauri-apps/api/core";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -209,4 +209,29 @@ it("rejects malformed native responses and keeps output out of the audit", async
   expect(operation.getState().errors).toBe(1);
   expect(operation.getState().result).toBeUndefined();
   expect(operation.getState().audit.join(" ")).not.toContain("private window");
+});
+it("requires Assisted for semantic input and stops a plan after denial", async () => {
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
+  await run("calculator.seven");
+  expect(invoke).not.toHaveBeenCalled();
+  operation.setState({ assisted: true });
+  vi.mocked(invoke).mockRejectedValueOnce("Denied");
+  await inspectCalculator();
+  expect(invoke).toHaveBeenCalledOnce();
+});
+it("does not persist labels or continue after emergency stop", async () => {
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
+  operation.setState({ assisted: true });
+  vi.mocked(invoke)
+    .mockResolvedValueOnce({ output: "private window", elapsed_ms: 2 })
+    .mockResolvedValueOnce(undefined);
+  const work = inspectCalculator();
+  stopNative();
+  await work;
+  expect(invoke).toHaveBeenCalledTimes(2);
+  expect(operation.getState().assisted).toBe(false);
+  expect(operation.getState().result).toBeUndefined();
+  expect(localStorage.getItem("vyron.operator.history")).not.toContain(
+    "private window",
+  );
 });

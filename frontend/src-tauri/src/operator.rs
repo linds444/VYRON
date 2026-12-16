@@ -1,13 +1,26 @@
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tokio::sync::Mutex;
+
+static ASSISTED: AtomicBool = AtomicBool::new(false);
+
+#[tauri::command]
+pub fn set_assisted(window: tauri::WebviewWindow, enabled: bool) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("Main window required".into());
+    }
+    ASSISTED.store(enabled, Ordering::SeqCst);
+    GENERATION.fetch_add(1, Ordering::SeqCst);
+    Ok(())
+}
 
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 static BUSY: Mutex<()> = Mutex::const_new(());
 
 #[tauri::command]
 pub fn stop_operator() {
+    ASSISTED.store(false, Ordering::SeqCst);
     GENERATION.fetch_add(1, Ordering::SeqCst);
 }
 
@@ -28,7 +41,11 @@ pub async fn run_operator(
     }
     let _guard = BUSY.try_lock().map_err(|_| "Operator busy")?;
     let generation = GENERATION.load(Ordering::SeqCst);
-    let plan = super::actions::plan(std::env::consts::OS, &action, assisted)?;
+    let plan = super::actions::plan(
+        std::env::consts::OS,
+        &action,
+        assisted && ASSISTED.load(Ordering::SeqCst),
+    )?;
     let app = window.clone();
     let approved = tauri::async_runtime::spawn_blocking(move || {
         app.dialog()
