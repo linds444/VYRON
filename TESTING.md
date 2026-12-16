@@ -29,7 +29,14 @@ The simulated display test uses mocked display tracks, a mocked native result an
 
 ## Desktop CI
 
-[Run 49666122603](https://github.com/linds444/VYRON/actions/runs/49666122603) at 4594750c passed npm ci, frontend tests, frontend build, Rust library tests and Tauri production packaging on both macos-latest (.app) and windows-latest (NSIS). No signed release, DMG, MSI, notarization, manual Windows test or manual macOS test was performed. [Run 49706663523](https://github.com/linds444/VYRON/actions/runs/49706663523) at dee3f363 adds retention for the development packages. Subsequent setup copy, operator risk labels and session counters are in source and may differ from these binaries.
+[Run 49666122603](https://github.com/linds444/VYRON/actions/runs/49666122603) at 4594750c passed npm ci, frontend tests, frontend build, Rust library tests and Tauri production packaging on both macos-latest (.app) and windows-latest (NSIS). No signed release, DMG, MSI, notarization, manual Windows test or manual macOS test was performed. [Run 49706663523](https://github.com/linds444/VYRON/actions/runs/49706663523) at dee3f363 passed both platform jobs, including the Rust tests and package upload. GitHub reported the following artifacts available for 14 days.
+
+| Target | Test build | Archive size |
+| --- | --- | ---: |
+| macOS ARM64 | [VYRON.app archive](https://github.com/linds444/VYRON/actions/runs/49706663523/artifacts/16958173720) | 9,293,127 bytes |
+| Windows x64 | [VYRON NSIS installer archive](https://github.com/linds444/VYRON/actions/runs/49706663523/artifacts/16958213352) | 6,818,937 bytes |
+
+GitHub sign-in and repository access may be required. The downloads are development builds. Subsequent setup copy, operator risk labels and session counters are in source and may differ from these binaries.
 
 ## Measurements
 
