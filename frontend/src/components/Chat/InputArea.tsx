@@ -1,3 +1,4 @@
+import { retryContext } from "../../center/retry";
 import { useDraft } from '../../center/drafts';
 import {useTtsStore as voicePlayback} from "../../lib/tts"
 import { useState, useRef, useCallback, useEffect } from 'react';
@@ -176,8 +177,10 @@ export function InputArea() {
     resetStream();
   }, [resetStream]);
 
-  const sendMessage = useCallback(async () => {
-    const content = input.trim();
+  const sendMessage = useCallback(async (retry = false) => {
+    const previous = retry ? retryContext(useAppStore.getState().messages) : undefined;
+    if (retry && (!previous || deepResearch || input || modelLoading)) return;
+    const content = previous ? previous[previous.length - 1].content : input.trim();
     if (!content || streamState.isStreaming) return;
     if (!selectedModel) {
       toast.error('Pick a model first (⌘K)');
@@ -192,6 +195,7 @@ export function InputArea() {
     }
 
     const userMsg: ChatMessage = {
+      retryOf: previous?.[previous.length - 1].id,
       id: generateId(),
       role: 'user',
       content,
@@ -200,7 +204,7 @@ export function InputArea() {
     addMessage(convId, userMsg);
 
     // Build API messages before adding assistant placeholder
-    const currentMessages = useAppStore.getState().messages;
+    const currentMessages = previous ?? useAppStore.getState().messages;
     const apiMessages = currentMessages.map((m) => ({
       role: m.role,
       content: m.content,
@@ -540,6 +544,8 @@ export function InputArea() {
     }
   }, [
     input,
+    setInput,
+    modelLoading,
     activeId,
     selectedModel,
     streamState.isStreaming,
@@ -602,11 +608,15 @@ export function InputArea() {
             disabled={streamState.isStreaming} onClick={() => attachment.current?.click()}>
             <Paperclip size={13} /> Attach text
           </button>
+          {!input && !streamState.isStreaming && !deepResearch && retryContext(messages) && (
+            <button type="button" className="text-xs" disabled={modelLoading || !selectedModel}
+              title="Resend the last prompt to the selected model" onClick={() => sendMessage(true)}>Retry</button>
+          )}
           {!input && !streamState.isStreaming && messages.some(m => m.role === 'user') && (
             <button className="text-xs" onClick={() => {
               setInput([...messages].reverse().find(m => m.role === 'user')?.content ?? '');
               textareaRef.current?.focus();
-            }}>Retry last prompt</button>
+            }}>Edit last prompt</button>
           )}
         </div>
         {deepResearch && corpusSync.syncing && corpusSync.itemsSynced > 0 && (
@@ -659,7 +669,7 @@ export function InputArea() {
               reason={micReason}
             />
             <button
-              onClick={sendMessage}
+              onClick={() => sendMessage()}
               disabled={streamState.isStreaming || !input.trim() || modelLoading || !selectedModel}
               title={selectedModel ? 'Send message' : 'Pick a model first (⌘K)'}
               className="p-2 rounded-xl transition-colors shrink-0 cursor-pointer disabled:opacity-30 disabled:cursor-default"

@@ -509,3 +509,7 @@ Skip already-exited or zombie descendants during shutdown while keeping records 
 ### Conversation storage
 
 Tightened import checks for roles, timestamps, nested tool calls and research lists. Clear session drafts when deleting conversations. The desktop web build and 182 tests passed.
+
+### Chat retry
+
+Separate direct retry from editing the previous prompt. Repeated retries reuse the original context. Research and tool-bearing turns require review. The desktop web build and 185 tests passed.

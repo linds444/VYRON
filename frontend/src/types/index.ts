@@ -116,6 +116,7 @@ export interface LiveEnergyMetrics {
 }
 
 export interface ChatMessage {
+  retryOf?: string;
   id: string;
   role: 'user' | 'assistant';
   content: string;
