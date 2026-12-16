@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 
 
 class DashboardApp:
-    """Terminal dashboard for OpenJarvis monitoring.
+    """Terminal dashboard for VYRON monitoring.
 
     Panels:
     - System status (engine health, model, memory backend)
@@ -55,9 +55,9 @@ class DashboardApp:
             )
 
         class JarvisDashboard(App):
-            """OpenJarvis TUI Dashboard."""
+            """VYRON TUI Dashboard."""
 
-            TITLE = "OpenJarvis Dashboard"
+            TITLE = "VYRON Dashboard"
             CSS_PATH = None
             CSS = """
             Screen {

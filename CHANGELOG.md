@@ -2,6 +2,10 @@
 
 ## VYRON Phase 1 development preview
 
+### Milestone 2
+
+Branded the boot screen, About links, installed description and CLI surfaces. Kept package names, keyring service, upstream analytics disclosure and legacy schemes compatible. CLI tests passed 852 cases with one skip. The desktop web build passed. Physical install review is pending.
+
 The desktop revision 344be199 passed macOS ARM64 and Windows x64 packaging. See [verification and downloads](TESTING.md#current-development-packages) for build evidence and physical acceptance gaps.
 
 - Recorded the OpenJarvis baseline at 6643147c. Retained the Apache license, upstream guide, package namespace, storage paths and CLI compatibility.
