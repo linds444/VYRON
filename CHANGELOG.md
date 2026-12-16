@@ -481,3 +481,7 @@ Added foreground amplitude-based silence detection with a 30-second cap, cancell
 ### CI repairs
 
 Updated semver to 6.3.2 without audit exceptions. Corrected contradictory assistant identity text. Local npm audit reported zero findings and 125 configuration tests passed.
+
+### Local project inspection
+
+Added folder comparisons, a persistent hashed manifest, dashboard count and opt-in Ruff review of up to 25 Python files. The desktop web build and 177 frontend tests passed. No background watcher or path recovery from hashes.

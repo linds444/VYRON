@@ -1,3 +1,4 @@
+import { integrity } from "./Integrity";
 import { ModelGuide } from "./ModelGuide";
 import { Security } from "./Security";
 import { Voice, Vision } from "./Media";
@@ -361,6 +362,14 @@ export default function Center() {
                 </div>
                 <div className="row">
                   Scheduled <b>{scheduled?.length ?? "Unavailable"}</b>
+                </div>
+                <div className="row">
+                  Last folder check{" "}
+                  <b>
+                    {integrity()?.changes !== undefined
+                      ? integrity()!.changes + " differences"
+                      : "No baseline"}
+                  </b>
                 </div>
                 <Link to="/security">Security overview ↗</Link>
               </section>
