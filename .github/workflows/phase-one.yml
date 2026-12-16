@@ -5,6 +5,11 @@ on:
     paths:
       - '.github/workflows/phase-one.yml'
       - 'frontend/src-tauri/**'
+      - 'frontend/src/**'
+      - 'frontend/package*.json'
+      - 'frontend/vite.config.*'
+      - 'frontend/index.html'
+      - 'frontend/public/**'
   workflow_dispatch:
 permissions:
   contents: read

@@ -513,3 +513,7 @@ Tightened import checks for roles, timestamps, nested tool calls and research li
 ### Chat retry
 
 Separate direct retry from editing the previous prompt. Repeated retries reuse the original context. Research and tool-bearing turns require review. The desktop web build and 185 tests passed.
+
+### Platform CI coverage
+
+Include desktop webview sources, assets, entry point, dependencies and Vite configuration in packaging triggers. Verified YAML parsing and trigger paths.
