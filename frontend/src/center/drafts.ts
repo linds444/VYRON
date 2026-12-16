@@ -18,3 +18,7 @@ export function useDraft(id: string | null) {
   const update = useCallback((change: Change) => changeDraft(id, change), [id]);
   return [value, update] as const;
 }
+
+export function clearDrafts() {
+  drafts.setState(new Map(), true);
+}

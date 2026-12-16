@@ -26,3 +26,16 @@ it("rejects malformed history without changing the profile", () => {
   ).toThrow();
   expect(Object.keys(store.conversations)).toEqual(["a"]);
 });
+it("rejects malformed tool data before writing a conversation", () => {
+  const message = {
+    role: "assistant" as const,
+    id: "message",
+    timestamp: 1,
+    content: "",
+    toolCalls: [null as never],
+  };
+  const b = { ...old, id: "b", messages: [message] };
+  expect(() =>
+    mergeHistory(store, { ...store, conversations: { b } }),
+  ).toThrow();
+});

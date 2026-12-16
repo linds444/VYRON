@@ -1,3 +1,4 @@
+import { clearDrafts } from "../center/drafts";
 import { DesktopPreferences, mergeHistory } from '../center/Preferences';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
@@ -461,6 +462,7 @@ export function SettingsPage() {
       return;
     }
     localStorage.removeItem('openjarvis-conversations');
+    clearDrafts();
     useAppStore.getState().loadConversations();
     setConfirmClear(false);
     showSaved();

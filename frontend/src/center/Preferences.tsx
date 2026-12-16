@@ -93,14 +93,37 @@ export function mergeHistory(
       c.id !== key ||
       !key ||
       typeof c.title !== "string" ||
+      typeof c.model !== "string" ||
+      !Number.isFinite(c.createdAt) ||
       !Number.isFinite(c.updatedAt) ||
       !Array.isArray(c.messages) ||
       !c.messages.every(
         (m) =>
           m &&
           typeof m.content === "string" &&
-          typeof m.role === "string" &&
-          (!m.toolCalls || Array.isArray(m.toolCalls)),
+          typeof m.id === "string" &&
+          Number.isFinite(m.timestamp) &&
+          (m.role === "user" || m.role === "assistant") &&
+          (m.toolCalls === undefined ||
+            (Array.isArray(m.toolCalls) &&
+              m.toolCalls.every(
+                (t) =>
+                  t &&
+                  typeof t.id === "string" &&
+                  typeof t.tool === "string" &&
+                  ["running", "success", "error"].includes(t.status),
+              ))) &&
+          (m.researchSources === undefined ||
+            (Array.isArray(m.researchSources) &&
+              m.researchSources.every((r) => r && Number.isFinite(r.ref)))) &&
+          (m.researchTraces === undefined ||
+            (Array.isArray(m.researchTraces) &&
+              m.researchTraces.every(
+                (r) =>
+                  r &&
+                  typeof r.query === "string" &&
+                  (!r.topTitles || Array.isArray(r.topTitles)),
+              ))),
       )
     )
       throw Error("Invalid conversation");

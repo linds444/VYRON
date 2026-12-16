@@ -1,3 +1,4 @@
+import { changeDraft } from "../center/drafts";
 import { create } from 'zustand';
 import type {
   Conversation,
@@ -390,6 +391,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
       const store = loadConversations();
       delete store.conversations[id];
+      changeDraft(id, "");
       if (store.activeId === id) {
         const remaining = Object.keys(store.conversations);
         store.activeId = remaining.length > 0 ? remaining[0] : null;

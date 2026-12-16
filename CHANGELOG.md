@@ -505,3 +505,7 @@ Added name search in user-selected folders with bounded text previews, manual pa
 ### Offline regression fixes
 
 Skip already-exited or zombie descendants during shutdown while keeping records when status is uncertain. The Granola invalid-key test now mocks HTTP and exercises the validator. The RSS fixture supplies a deterministic public DNS answer. All 50 lifecycle and connector router tests passed.
+
+### Conversation storage
+
+Tightened import checks for roles, timestamps, nested tool calls and research lists. Clear session drafts when deleting conversations. The desktop web build and 182 tests passed.
