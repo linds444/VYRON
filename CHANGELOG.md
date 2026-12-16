@@ -501,3 +501,7 @@ Added a modal for screen and camera context, optional local dictation of a quest
 ### Local documents
 
 Added name search in user-selected folders with bounded text previews, manual paste, copy and download controls and reviewable chat draft insertion. 181 tests and the desktop web build passed. Native directory creation and automated clipboard reads are unavailable.
+
+### Offline regression fixes
+
+Skip already-exited or zombie descendants during shutdown while keeping records when status is uncertain. The Granola invalid-key test now mocks HTTP and exercises the validator. The RSS fixture supplies a deterministic public DNS answer. All 50 lifecycle and connector router tests passed.

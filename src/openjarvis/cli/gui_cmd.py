@@ -161,6 +161,17 @@ def _frontend_processes(
     return list(processes.values())
 
 
+def _may_still_run(process: psutil.Process) -> bool:
+    """An orphan can remain in the process table until its adopter reaps it."""
+    try:
+        return process.status() != psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        return False
+    except (psutil.Error, OSError):
+        # Preserve ownership records if process status cannot be verified.
+        return True
+
+
 def _terminate_frontend(
     state: dict, live_process: subprocess.Popen | None = None
 ) -> bool:
@@ -186,11 +197,12 @@ def _terminate_frontend(
         with contextlib.suppress(psutil.Error):
             process.terminate()
     _, alive = psutil.wait_procs(processes, timeout=5.0)
+    alive = [process for process in alive if _may_still_run(process)]
     for process in alive:
         with contextlib.suppress(psutil.Error):
             process.kill()
     _, remaining = psutil.wait_procs(alive, timeout=1.0)
-    if remaining:
+    if any(_may_still_run(process) for process in remaining):
         raise click.ClickException("Could not stop every owned frontend process.")
     if live_process is not None and live_process.poll() is None:
         live_process.terminate()
