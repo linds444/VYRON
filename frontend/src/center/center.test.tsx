@@ -280,3 +280,27 @@ it("retains unsent text across module changes without mixing conversations", asy
   act(() => changeDraft("first", ""));
   expect(document.body.textContent).toBe("");
 });
+it("limits local document previews and clears pasted content on stop", async () => {
+  const { Documents, textCandidate } = await import("./Documents");
+  expect(textCandidate({ name: "data.json", size: 131072 })).toBe(true);
+  expect(textCandidate({ name: "data.json", size: 131073 })).toBe(false);
+  expect(textCandidate({ name: "data.json.exe", size: 10 })).toBe(false);
+  await act(async () =>
+    root.render(
+      <MemoryRouter>
+        <Documents />
+      </MemoryRouter>,
+    ),
+  );
+  const area = document.querySelector("textarea")!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    )!.set!.call(area, "sensitive");
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(document.body.textContent).toContain("Copy preview");
+  act(() => window.dispatchEvent(new Event("vyron-stop")));
+  expect(area.value).toBe("");
+});

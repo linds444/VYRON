@@ -1,3 +1,4 @@
+import { Documents } from "./Documents";
 import { create } from "zustand";
 import { useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -338,6 +339,7 @@ export function Operator() {
           <Link to="/vision?screen">Inspect screen ↗</Link>
         </div>
       </section>
+      <Documents />
       <section>
         <h2>Operator audit</h2>
         <p>

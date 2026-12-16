@@ -497,3 +497,7 @@ Added per-action blocks checked by Rust and the webview until desktop restart. L
 ### In-chat capture
 
 Added a modal for screen and camera context, optional local dictation of a question and explicit transfer of the answer into the existing chat draft. The desktop web build, 178 tests and then 19 targeted tests including two new regressions passed. Browser media access and recognition remain device dependent.
+
+### Local documents
+
+Added name search in user-selected folders with bounded text previews, manual paste, copy and download controls and reviewable chat draft insertion. 181 tests and the desktop web build passed. Native directory creation and automated clipboard reads are unavailable.
