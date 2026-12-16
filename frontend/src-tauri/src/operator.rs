@@ -3,6 +3,27 @@ use std::time::{Duration, Instant};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tokio::sync::Mutex;
 
+static BLOCKED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+#[tauri::command]
+pub fn operator_blocks(
+    window: tauri::WebviewWindow,
+    block: Option<String>,
+) -> Result<Vec<String>, String> {
+    if window.label() != "main" {
+        return Err("Main window required".into());
+    }
+    let mut blocked = BLOCKED.lock().map_err(|_| "Policy unavailable")?;
+    if let Some(action) = block {
+        super::actions::plan(std::env::consts::OS, &action, true)?;
+        if !blocked.contains(&action) {
+            blocked.push(action);
+            GENERATION.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+    Ok(blocked.clone())
+}
+
 static ASSISTED: AtomicBool = AtomicBool::new(false);
 
 #[tauri::command]
@@ -41,6 +62,13 @@ pub async fn run_operator(
     }
     let _guard = BUSY.try_lock().map_err(|_| "Operator busy")?;
     let generation = GENERATION.load(Ordering::SeqCst);
+    if BLOCKED
+        .lock()
+        .map_err(|_| "Policy unavailable")?
+        .contains(&action)
+    {
+        return Err("Denied".into());
+    }
     let plan = super::actions::plan(
         std::env::consts::OS,
         &action,

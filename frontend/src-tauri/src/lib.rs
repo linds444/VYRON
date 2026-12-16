@@ -3487,6 +3487,7 @@ pub fn run() {
             preferences::desktop_bindings,
             operator::run_operator,
             operator::set_assisted,
+            operator::operator_blocks,
             operator::stop_operator,
             get_setup_status,
             get_api_base,

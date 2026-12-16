@@ -489,3 +489,7 @@ Added folder comparisons, a persistent hashed manifest, dashboard count and opt-
 ### AI Core inventory
 
 Added loopback Ollama inventory, active and maximum context, VRAM, quantization and a separate vision selection. Five router tests and 177 frontend tests passed. Provider responses were simulated for inventory testing.
+
+### Session restrictions
+
+Added per-action blocks checked by Rust and the webview until desktop restart. Linux policy tests and all 178 frontend tests passed. Restrictions apply to the Live Operator only.

@@ -235,3 +235,10 @@ it("does not persist labels or continue after emergency stop", async () => {
     "private window",
   );
 });
+it("enforces action blocks across a multi-step request", async () => {
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
+  operation.setState({ assisted: true, blocked: ["app.open.calculator"] });
+  await inspectCalculator();
+  expect(invoke).not.toHaveBeenCalled();
+  expect(operation.getState().audit[0]).toContain("Blocked by session policy");
+});

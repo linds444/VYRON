@@ -66,6 +66,7 @@ export const actions = {
 type Action = keyof typeof actions;
 type Result = { output: string; elapsed_ms: number };
 interface Operation {
+  blocked: Action[];
   assisted: boolean;
   paused: boolean;
   pending?: Action;
@@ -88,6 +89,7 @@ function historyLines(): string[] {
 }
 let epoch = 0;
 export const operation = create<Operation>(() => ({
+  blocked: [],
   assisted: false,
   paused: false,
   status: "Idle",
@@ -120,6 +122,14 @@ export async function run(action: Action) {
   if (pending || operation.getState().paused || !isTauri()) return;
   const generation = epoch;
   const id = crypto.randomUUID();
+  if (operation.getState().blocked.includes(action)) {
+    operation.setState((s) => ({
+      denied: s.denied + 1,
+      status: "Blocked until desktop restart",
+    }));
+    log(id, action, "Blocked by session policy");
+    return;
+  }
   if (actions[action].risk === "Changes desktop" && !assisted) {
     operation.setState((s) => ({ denied: s.denied + 1 }));
     log(id, action, "Blocked in Observe mode");
@@ -202,7 +212,22 @@ export function OperatorStatus({ stop }: { stop: () => void }) {
     </div>
   ) : null;
 }
+async function blocks(block?: Action) {
+  try {
+    const blocked = await invoke<Action[]>("operator_blocks", {
+      block: block ?? null,
+    });
+    operation.setState({ blocked });
+    if (block) log(crypto.randomUUID(), block, "Blocked until desktop restart");
+  } catch {
+    operation.setState({ status: "Could not read action restrictions" });
+  }
+}
 export function Operator() {
+  const blocked = operation((s) => s.blocked);
+  useEffect(() => {
+    if (isTauri()) void blocks();
+  }, []);
   const {
     pending,
     assisted,
@@ -259,7 +284,14 @@ export function Operator() {
           </button>
         </div>
         <button
-          disabled={!assisted || paused || !!pending || !isTauri()}
+          disabled={
+            !assisted ||
+            paused ||
+            !!pending ||
+            !isTauri() ||
+            blocked.includes("app.open.calculator") ||
+            blocked.includes("accessibility.inspect")
+          }
           onClick={inspectCalculator}
         >
           Open Calculator → Inspect controls (two approvals)
@@ -268,6 +300,14 @@ export function Operator() {
           <div key={k} className="row">
             <div>
               <code>{k}</code>
+              {isTauri() &&
+                (blocked.includes(k) ? (
+                  <p>Blocked until desktop restart</p>
+                ) : (
+                  <button disabled={!!pending} onClick={() => blocks(k)}>
+                    Block until restart
+                  </button>
+                ))}
               <p>
                 {actions[k].permission} · {actions[k].risk}
               </p>
@@ -277,6 +317,7 @@ export function Operator() {
                 paused ||
                 !isTauri() ||
                 !!pending ||
+                blocked.includes(k) ||
                 (!assisted && actions[k].risk === "Changes desktop")
               }
               onClick={() => run(k)}
