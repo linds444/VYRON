@@ -50,4 +50,29 @@ npm run tauri -- build --bundles dmg
 
 Run the last two commands on macOS. On Windows use npm run tauri -- build --bundles nsis or substitute msi. Find outputs under frontend/src-tauri/target/release/bundle. Local test builds assume Ollama is installed. The release workflow stages platform sidecars. Test packaging is separate from publishing. Supply VYRON signing credentials, replace the upstream public update key and verify the feed before enabling VITE_VYRON_UPDATES=true. The optional first-run analytics invitation uses VITE_ANALYTICS_INVITATION=true.
 
-Command or Control + Shift + F9 shows the main desktop window. Set VYRON_SHOW_SHORTCUT in the launching environment to change it. Control + Alt + Escape requests stop. Check registration on the target system because other apps may reserve these keys. The existing Mac overlay uses Command + Shift + Space.
+Command or Control + Shift + F9 shows the main desktop window. Use Settings to choose F8 through F11 with those modifiers. A saved choice takes precedence over VYRON_SHOW_SHORTCUT. Control + Alt + Escape requests stop. Check registration on the target system because other apps may reserve these keys. The existing Mac overlay uses Command + Shift + Space.
+
+## Acceptance checks for the new controls
+
+* In Settings, import the same trusted history export twice. Check the second import adds zero chats and the selected conversation stays active. Check a shortcut conflict leaves the previous binding active.
+* Open Voice with local faster-whisper. Enable End after silence and record a phrase. Three consecutive loud samples arm detection. A second of quiet ends the recording. The limit is 30 seconds and silence alone is discarded. This is a foreground heuristic. Test the microphone in the actual room.
+* In Chat, open the camera dialog. A captured frame can be cropped before submission. Use Dictate question when local recognition is available. Inspect the transcript before submitting the image. Check that closing the dialog and emergency stop release the stream.
+* In Live Operator, deny the first approval of the Calculator plan. Confirm no second dialog opens. Block a single action and verify it stays blocked after navigating away and back. Check that Stop returns the app to Observe.
+
+## Local acceptance command
+
+From the checkout root, with the diagnostics service or full server running, execute the following using the project Python environment.
+
+```sh
+python scripts/verify_phase_one.py
+```
+
+The command checks CPU and memory reporting, the process snapshot and a Ruff finding with source redaction. It contacts only 127.0.0.1 on port 8000 by default. Use --port for another local port. For an authenticated local server, supply VYRON_TEST_API_KEY through the environment. Output contains platform, check names, success or failure and elapsed milliseconds. A failed check gives a nonzero exit status.
+
+With the full server, explicitly enable optional checks after installing the required local models. Replace the example tag with a locally installed vision model.
+
+```sh
+python scripts/verify_phase_one.py --voice --vision gemma3:4b
+```
+
+The voice check requires Kokoro and faster-whisper. It synthesizes a fixed phrase in memory and checks for three words in the transcript. The vision check submits the repository's existing Slack icon JPEG and checks for a nonempty response. Neither evaluates answer quality, microphone input, camera permission or speaker playback. Server health checks can initiate model loading. Run only with a trusted local configuration.

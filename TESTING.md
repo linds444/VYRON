@@ -23,9 +23,17 @@ Baseline failures clustered in memory backends, retrieval and storage, CLI lifec
 
 ## Rerun with the native extension
 
-The full offline selection with the rebuilt bridge, writable HOME and npm cache returned **10,209 passed, 76 skipped and five failed** in 571.20 seconds. Four failures matched baseline IDs. Two GUI lifecycle cases could not terminate every owned descendant, the Granola invalid-key fixture encountered HTTP 403 and the RSS fixture could not resolve example.com. One additional complexity-scoring subprocess exceeded its ten-second limit during the concurrent run. All 46 tests in tests/learning/routing/test_complexity.py passed on a separate rerun. No timeouts or assertions were relaxed. The aggregate run remains red.
+The full offline selection with the rebuilt bridge, writable HOME and npm cache returned **10,209 passed, 76 skipped and five failed** in 571.20 seconds. Four failures matched baseline IDs. Two GUI lifecycle cases could not terminate every owned descendant, the Granola invalid-key fixture encountered HTTP 403 and the RSS fixture could not resolve example.com. One additional complexity-scoring subprocess exceeded its ten-second limit during the concurrent run. All 46 tests in tests/learning/routing/test_complexity.py passed on a separate rerun. No timeouts or assertions were relaxed. That aggregate run failed. The later repairs and rerun are recorded below.
 
 The simulated display test uses mocked display tracks, a mocked native result and canvas samples. It checks the user activation boundary and comparison after returning from the native action. The simulated denial test checks that malformed responses cannot be reported as returned results. Neither replaces a physical desktop test.
+
+## Phase 1 regression repairs
+
+The next run returned 10,211 passes, 76 skips and the four baseline failures. The launcher now distinguishes exited zombie descendants from running processes. Unreadable status still prevents clearing ownership. The Granola test mocks HTTP 401 at the transport boundary and runs the real validation logic. The RSS setup test provides a deterministic public DNS answer for example.com. No production network validation was disabled.
+
+All 50 targeted launcher and connector tests passed. A subsequent offline run passed **10,215 tests with 76 skipped** in 228.12 seconds. The frontend passed **185 tests** and npm run build:tauri. The semver patch cleared the npm audit report. Deployment tests passed 67 cases. Both standalone Rust policy tests passed.
+
+The local acceptance command in [Development](DEVELOPMENT.md) passed diagnostics, process inspection and Ruff redaction against a running Linux service. Its two media tests use simulated HTTP responses. Neither is evidence of a live model or physical device.
 
 ## Desktop CI
 
@@ -38,6 +46,8 @@ The simulated display test uses mocked display tracks, a mocked native result an
 
 GitHub sign-in and repository access may be required. The downloads are development builds. Subsequent setup copy, operator risk labels and session counters are in source and may differ from these binaries.
 
+[Platform run 49840298271](https://github.com/linds444/VYRON/actions/runs/49840298271) at ecbd82f1 and [run 49841391983](https://github.com/linds444/VYRON/actions/runs/49841391983) at 3908926f passed both jobs. The latter includes action restrictions but predates inline chat capture, local documents and direct chat retry.
+
 ## Measurements
 
 With the standalone Python service running on loopback, scripts/benchmark-center.py measured five sequential HTTP requests per operation during development. Fresh metrics include a 100 ms CPU sample. The source fixture is one line. Small sample sizes and concurrent build work limit interpretation.
@@ -48,6 +58,15 @@ With the standalone Python service running on loopback, scripts/benchmark-center
 | Cached metrics | 1.68 ms | 2.08 ms |
 | Process, connection and tool snapshot | 58.51 ms | 76.67 ms |
 | Ruff source check | 6.38 ms | 11.51 ms |
+
+Repeating the same five-request benchmark on loopback port 18149 with the updated service produced the following Linux measurements. Other work was running concurrently.
+
+| Operation | Median | Maximum |
+| --- | ---: | ---: |
+| Fresh metrics | 111.31 ms | 652.36 ms |
+| Cached metrics | 2.93 ms | 6.50 ms |
+| Host snapshot | 73.15 ms | 138.36 ms |
+| Ruff source check | 15.04 ms | 18.28 ms |
 
 Splitting page imports reduced the main emitted JS chunk from 1,181.06 kB to 524.95 kB in successive local builds. Other chunks are loaded separately. Vite still warns about chunk size and ineffective dynamic imports.
 
