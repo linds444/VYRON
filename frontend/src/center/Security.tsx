@@ -36,7 +36,7 @@ export function Security({ hardware }: { hardware: React.ReactNode }) {
     [report, results] = useState<Report>();
   const [busy, wait] = useState(false);
   const serial = useRef(0);
-  const { pending, status, result, audit } = operation();
+  const { pending, paused, status, result, audit } = operation();
   async function inspect(source = false) {
     fail("");
     wait(true);
@@ -100,7 +100,7 @@ export function Security({ hardware }: { hardware: React.ReactNode }) {
         <div className="row">
           Firewall and encryption
           <button
-            disabled={!isTauri() || !!pending}
+            disabled={!isTauri() || !!pending || paused}
             onClick={() => run("security.status")}
           >
             Check on desktop

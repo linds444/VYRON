@@ -6,13 +6,43 @@ import { Link } from "react-router";
 import { isTauri } from "../lib/api";
 import { useAppStore } from "../lib/store";
 
-const actions = {
-  "app.open.calculator": "Open Calculator",
-  "app.open.editor": "Open TextEdit or Notepad",
-  "window.list": "List window titles",
-  "accessibility.inspect": "Inspect Calculator controls",
-  "security.status": "Check firewall and encryption",
+type Capability = {
+  label: string;
+  permission:
+    | "Application control"
+    | "Window metadata"
+    | "Accessibility"
+    | "Security inspection";
+  risk: "Low" | "Sensitive" | "Changes desktop";
 };
+// Informational metadata only. The Rust plan remains authoritative.
+export const actions = {
+  "app.open.calculator": {
+    label: "Open Calculator",
+    permission: "Application control",
+    risk: "Changes desktop",
+  },
+  "app.open.editor": {
+    label: "Open TextEdit or Notepad",
+    permission: "Application control",
+    risk: "Changes desktop",
+  },
+  "window.list": {
+    label: "List window titles",
+    permission: "Window metadata",
+    risk: "Sensitive",
+  },
+  "accessibility.inspect": {
+    label: "Inspect Calculator controls",
+    permission: "Accessibility",
+    risk: "Sensitive",
+  },
+  "security.status": {
+    label: "Check firewall and encryption",
+    permission: "Security inspection",
+    risk: "Low",
+  },
+} as const satisfies Record<string, Capability>;
 type Action = keyof typeof actions;
 type Result = { output: string; elapsed_ms: number };
 interface Operation {
@@ -22,15 +52,23 @@ interface Operation {
   status: string;
   result?: Result;
   audit: string[];
+  returned: number;
+  errors: number;
+  denied: number;
+  cancelled: number;
 }
 export const operation = create<Operation>(() => ({
   assisted: false,
   paused: false,
   status: "Idle",
   audit: [],
+  returned: 0,
+  errors: 0,
+  denied: 0,
+  cancelled: 0,
 }));
-function log(action: Action, status: string) {
-  const line = action + " · " + status;
+function log(id: string, action: Action, status: string) {
+  const line = action + " · " + status + " · " + id;
   operation.setState((s) => ({
     audit: [new Date().toLocaleTimeString() + " · " + line, ...s.audit].slice(
       0,
@@ -47,8 +85,10 @@ function log(action: Action, status: string) {
 export async function run(action: Action) {
   const { pending, assisted } = operation.getState();
   if (pending || operation.getState().paused || !isTauri()) return;
-  if (action.startsWith("app.") && !assisted) {
-    log(action, "Blocked in Observe mode");
+  const id = crypto.randomUUID();
+  if (actions[action].permission === "Application control" && !assisted) {
+    operation.setState((s) => ({ denied: s.denied + 1 }));
+    log(id, action, "Blocked in Observe mode");
     return;
   }
   operation.setState({
@@ -56,15 +96,33 @@ export async function run(action: Action) {
     result: undefined,
     status: "Awaiting approval or verification",
   });
-  log(action, "Requested");
+  log(id, action, "Requested");
   try {
     const result = await invoke<Result>("run_operator", { action, assisted });
-    operation.setState({ status: "Verified output", result });
-    log(action, "Returned in " + result.elapsed_ms + " ms");
+    if (
+      !result ||
+      typeof result.output !== "string" ||
+      !result.output.trim() ||
+      !Number.isFinite(result.elapsed_ms) ||
+      result.elapsed_ms < 0
+    )
+      throw Error("Invalid adapter response");
+    operation.setState((s) => ({
+      status: "Native check returned",
+      result,
+      returned: s.returned + 1,
+    }));
+    log(id, action, "Returned in " + result.elapsed_ms + " ms");
     return result;
   } catch (error) {
-    operation.setState({ status: String(error) });
+    operation.setState((s) => ({
+      status: String(error),
+      denied: s.denied + Number(error === "Denied"),
+      cancelled: s.cancelled + Number(error === "Cancelled"),
+      errors: s.errors + Number(error !== "Denied" && error !== "Cancelled"),
+    }));
     log(
+      id,
       action,
       error === "Denied"
         ? "Denied"
@@ -93,13 +151,23 @@ export function OperatorStatus({ stop }: { stop: () => void }) {
   }, [stop]);
   return pending ? (
     <div className="ops" role="status">
-      {actions[pending]} · Awaiting approval or verification{" "}
+      {actions[pending].label} · Awaiting approval or verification{" "}
       <button onClick={stop}>Stop</button>
     </div>
   ) : null;
 }
 export function Operator() {
-  const { pending, assisted, status, result, audit } = operation();
+  const {
+    pending,
+    assisted,
+    status,
+    result,
+    audit,
+    returned,
+    denied,
+    errors,
+    cancelled,
+  } = operation();
   const paused = operation((s) => s.paused);
   return (
     <>
@@ -110,7 +178,7 @@ export function Operator() {
         <p>
           Each action requires a separate system dialog. Window titles and
           accessible labels may contain private information. Results stay in
-          this session.
+          this session. Each approved check times out after 10 seconds.
         </p>
         <div className="row">
           <select
@@ -135,17 +203,22 @@ export function Operator() {
         </div>
         {(Object.keys(actions) as Action[]).map((k) => (
           <div key={k} className="row">
-            <code>{k}</code>
+            <div>
+              <code>{k}</code>
+              <p>
+                {actions[k].permission} · {actions[k].risk}
+              </p>
+            </div>
             <button
               disabled={
                 paused ||
                 !isTauri() ||
                 !!pending ||
-                (!assisted && k.startsWith("app."))
+                (!assisted && actions[k].permission === "Application control")
               }
               onClick={() => run(k)}
             >
-              {actions[k]}
+              {actions[k].label}
             </button>
           </div>
         ))}
@@ -163,6 +236,10 @@ export function Operator() {
       </section>
       <section>
         <h2>Session audit</h2>
+        <p>
+          {returned} returned · {denied} denied · {cancelled} cancelled ·{" "}
+          {errors} unverified
+        </p>
         {audit.length ? (
           audit.map((line, i) => <p key={i}>{line}</p>)
         ) : (

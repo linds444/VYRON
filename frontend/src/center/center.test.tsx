@@ -198,3 +198,15 @@ it("checks both the native process result and subsequent shared-screen samples",
   await click("Stop capture");
   expect(stop).toHaveBeenCalledOnce();
 });
+
+it("rejects malformed native responses and keeps output out of the audit", async () => {
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
+  vi.mocked(invoke).mockResolvedValueOnce({
+    output: "private window",
+    elapsed_ms: -1,
+  });
+  await run("window.list");
+  expect(operation.getState().errors).toBe(1);
+  expect(operation.getState().result).toBeUndefined();
+  expect(operation.getState().audit.join(" ")).not.toContain("private window");
+});
