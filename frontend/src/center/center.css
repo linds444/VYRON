@@ -740,3 +740,85 @@ html.light .vx .center h2 a:hover {
     scroll-behavior: auto !important;
   }
 }
+.center .actions button {
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 3px;
+  color: inherit;
+  font-size: 12px;
+}
+.center .actions button[aria-pressed="true"] {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+.center .quick-panel {
+  display: grid;
+  gap: 12px;
+}
+.center .quick-panel > button:first-child {
+  justify-self: end;
+}
+.center .metrics svg.cpu-history {
+  height: 38px;
+  width: 100%;
+  background: linear-gradient(transparent, #40ded60d);
+  border-bottom: 1px solid var(--line);
+}
+.orb[data-state="Offline"] {
+  --orbit: #8094a7;
+}
+.orb:is([data-state="Warning"], [data-state="Awaiting approval"]) {
+  --orbit: #fbbf24;
+}
+.orb[data-state="Error"] {
+  --orbit: #ff9096;
+}
+.orb:is(
+  [data-state="Observing"],
+  [data-state="Thinking"],
+  [data-state="Executing"]
+) {
+  --orbit: #38bdf8;
+}
+.orb:is([data-state="Paused"], [data-state="Offline"]) .spin {
+  animation-play-state: paused;
+}
+.orb:is([data-state="Executing"], [data-state="Thinking"]) .spin {
+  animation-duration: 18s;
+}
+.orb strong {
+  color: var(--orbit, #74eee8);
+  border-color: currentColor;
+  background: #081825;
+}
+@keyframes modulation {
+  from {
+    transform: scaleY(0.6);
+  }
+  to {
+    transform: scaleY(1.4);
+  }
+}
+.center:not(.lite)
+  .orb:is([data-state="Speaking"], [data-state="Listening"])
+  .core-wave {
+  transform-origin: center;
+  animation: modulation 0.8s ease-in-out alternate infinite;
+}
+@media (max-width: 1080px) {
+  .center .actions button {
+    flex-direction: column;
+  }
+}
+@media (max-width: 920px) {
+  .center .actions button {
+    flex-direction: row;
+  }
+}
+@media (max-width: 560px) {
+  .bar .relative > div.absolute {
+    position: fixed;
+    top: 60px;
+    right: 5vw;
+  }
+}

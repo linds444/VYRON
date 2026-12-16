@@ -1,3 +1,4 @@
+import { signals } from "../center/status";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, CheckCircle, ChevronDown, ChevronUp, Clock, XCircle } from 'lucide-react';
 import { approveAction, denyAction, fetchPendingApprovals } from '../lib/api';
@@ -22,6 +23,7 @@ function timeAgo(iso: string): string {
 
 export function ApprovalBell() {
   const [approvals, setApprovals] = useState<PendingApproval[]>([]);
+  const [available, setAvailable] = useState<boolean>();
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [processing, setProcessing] = useState<Record<string, boolean>>({});
@@ -30,8 +32,10 @@ export function ApprovalBell() {
   const load = useCallback(async () => {
     try {
       setApprovals(await fetchPendingApprovals());
+      setAvailable(true);
     } catch {
-      // backend may not be running yet
+      setAvailable(false);
+      setApprovals([]);
     }
   }, []);
 
@@ -73,6 +77,17 @@ export function ApprovalBell() {
   };
 
   const count = approvals.length;
+  useEffect(() => {
+    signals.setState({approvals: available ? count : undefined});
+    return () => signals.setState({approvals: undefined});
+  },[count, available]);
+  useEffect(() => {
+    function review(){setOpen(true);void load();}
+    function dismiss(event: KeyboardEvent){if(event.key==="Escape")setOpen(false);}
+    window.addEventListener("vyron-review",review);
+    window.addEventListener("keydown",dismiss);
+    return ()=>{window.removeEventListener("vyron-review",review);window.removeEventListener("keydown",dismiss);};
+  },[load]);
 
   return (
     <div ref={containerRef} className="relative z-40">
@@ -81,7 +96,7 @@ export function ApprovalBell() {
         onClick={() => setOpen(o => !o)}
         className="relative p-2 rounded-lg transition-colors cursor-pointer"
         title="Agent approvals"
-        aria-label="Agent approvals"
+        aria-label="Agent approvals" aria-expanded={open}
         style={{
           color: count > 0 ? 'var(--color-text)' : 'var(--color-text-secondary)',
           background: open
@@ -107,8 +122,8 @@ export function ApprovalBell() {
         <div
           className="absolute right-0 top-full mt-1 rounded-xl shadow-2xl overflow-hidden flex flex-col"
           style={{
-            width: '340px',
-            maxHeight: '500px',
+            width: 'min(340px, 90vw)',
+            maxHeight: 'min(500px, 75vh)',
             background: 'var(--color-bg-secondary)',
             border: '1px solid var(--color-border)',
           }}
@@ -143,7 +158,7 @@ export function ApprovalBell() {
               <div className="flex flex-col items-center justify-center py-12 gap-2">
                 <CheckCircle size={26} style={{ color: 'var(--color-text-secondary)', opacity: 0.35 }} />
                 <span className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
-                  No pending approvals
+                  {available === undefined ? "Checking approvals…" : available ? "No pending approvals" : "Approvals unavailable"}
                 </span>
               </div>
             ) : (

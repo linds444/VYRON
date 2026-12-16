@@ -1,3 +1,4 @@
+import { useSignal } from "./status";
 import { changeDraft } from "./drafts";
 import { voiceGate } from "./voiceGate";
 import { sample, difference } from "./difference";
@@ -45,6 +46,7 @@ function Insert({ text, close }: { text: string; close?: () => void }) {
 }
 function Dictate({ apply }: { apply: (text: string) => void }) {
   const speech = useSpeech();
+  useSignal("listening", speech.isRecording);
   const [local, allow] = useState(false);
   useEffect(() => {
     fetchSpeechHealth()
@@ -102,6 +104,8 @@ export function Vision({
     request = useRef<AbortController | null>(null);
   const selected = useAppStore((s) => s.selectedModel);
   const model = localStorage.getItem("vyron.vision.model") || selected;
+  useSignal("observing", active);
+  useSignal("processing", busy);
   const [sharing, share] = useState(false);
   const { assisted, paused, pending } = operation();
   async function observeLaunch() {
@@ -407,6 +411,16 @@ export function Voice() {
   const [backend, recognizer] = useState("Unavailable");
   const speech = useSpeech(mic),
     devices = useDevices("audioinput", speech.isRecording);
+  const [playing, play] = useState(false);
+  useSignal("listening", speech.isRecording);
+  useSignal("processing", speech.isTranscribing);
+  useSignal("mediaError", !!speech.error);
+  useSignal("speaking", playing);
+  useEffect(() => {
+    const stopped = () => play(false);
+    window.addEventListener("vyron-stop", stopped);
+    return () => window.removeEventListener("vyron-stop", stopped);
+  }, []);
   const [voices, list] = useState<SpeechSynthesisVoice[]>([]),
     [voice, pick] = useState(""),
     [speed, rate] = useState(1),
@@ -456,6 +470,8 @@ export function Voice() {
     u.rate = speed;
     u.volume = volume;
     speechSynthesis.cancel();
+    u.onstart = () => play(true);
+    u.onend = u.onerror = () => play(false);
     speechSynthesis.speak(u);
   }
   return (
@@ -576,7 +592,12 @@ export function Voice() {
           >
             Speak text
           </button>
-          <button onClick={() => window.speechSynthesis?.cancel()}>
+          <button
+            onClick={() => {
+              window.speechSynthesis?.cancel();
+              play(false);
+            }}
+          >
             Stop speaking
           </button>
         </div>

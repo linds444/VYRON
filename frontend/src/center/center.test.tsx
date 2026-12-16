@@ -304,3 +304,23 @@ it("limits local document previews and clears pasted content on stop", async () 
   act(() => window.dispatchEvent(new Event("vyron-stop")));
   expect(area.value).toBe("");
 });
+it("opens dashboard controls without granting access and reflects capture until stopped", async () => {
+  await act(async () =>
+    root.render(
+      <MemoryRouter>
+        <Center />
+      </MemoryRouter>,
+    ),
+  );
+  await click("Camera");
+  expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+  await click("Start camera");
+  expect(document.querySelector(".orb")?.getAttribute("data-state")).toBe(
+    "Observing",
+  );
+  await click("Close controls");
+  expect(stop).toHaveBeenCalledOnce();
+  expect(document.querySelector(".orb")?.getAttribute("data-state")).toBe(
+    "Offline",
+  );
+});

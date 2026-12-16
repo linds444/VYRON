@@ -10,6 +10,10 @@ Added shared panels, notices, status indicators and validated meters. Updated li
 
 Added keyboard module search, safe empty results, focus handling, responsive navigation, persistent desktop sidebar choice and reliable Memory routing. Four targeted navigation and Settings tests passed after correcting a router dependency. OS shortcut conflicts still require device checks.
 
+### Milestone 5
+
+Linked approvals, visible devices, schedules, activity, folder differences, engine health and CPU trend. The core reacts to session activity. Media requires explicit activation. All 28 targeted interface tests passed. Hardware permissions remain unverified.
+
 ### Milestone 2
 
 Branded the boot screen, About links, installed description and CLI surfaces. Kept package names, keyring service, upstream analytics disclosure and legacy schemes compatible. CLI tests passed 852 cases with one skip. The desktop web build passed. Physical install review is pending.
