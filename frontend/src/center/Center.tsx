@@ -1,3 +1,4 @@
+import { Meter, Notice, Panel } from "./Surface";
 import { integrity } from "./Integrity";
 import { ModelGuide } from "./ModelGuide";
 import { Security } from "./Security";
@@ -290,45 +291,15 @@ export default function Center() {
                     ["Network", Network, data?.network],
                   ] as const
                 ).map(([label, Icon, value]) => (
-                  <div key={label} className="meter">
-                    <div>
-                      <Icon />
-                      {label}
-                      <b>
-                        {value == null
-                          ? "Unavailable"
-                          : value + (label === "Network" ? " KiB/s" : "%")}
-                      </b>
-                    </div>
-                    {label !== "Network" && (
-                      <progress
-                        aria-label={label}
-                        max="100"
-                        value={value ?? 0}
-                      />
-                    )}
-                  </div>
+                  <Meter key={label} label={label} icon={Icon} value={value} />
                 ))}
               </section>
             </div>
             <div className="bottomgrid">
-              <section>
-                <h2>
-                  <Cpu /> AI Core
-                  <Link aria-label="Open AI Core" to="/core">
-                    <ArrowUpRight />
-                  </Link>
-                </h2>
+              <Panel icon={Cpu} title="AI Core" to="/core">
                 {engine}
-              </section>
-              <section>
-                <h2>
-                  <Clock3 />
-                  Recent activity
-                  <Link aria-label="Open activity log" to="/logs">
-                    <ArrowUpRight />
-                  </Link>
-                </h2>
+              </Panel>
+              <Panel icon={Clock3} title="Recent chats" to="/chat">
                 {history.slice(0, 3).map((c) => (
                   <Link
                     className="row"
@@ -342,9 +313,11 @@ export default function Center() {
                     {new Date(c.updatedAt).toLocaleDateString()}
                   </Link>
                 ))}
-                {!history.length && <p>No conversations yet</p>}
+                {!history.length && (
+                  <Notice kind="empty">No conversations yet</Notice>
+                )}
                 <Link to="/chat">Open chat ↗</Link>
-              </section>
+              </Panel>
               <section>
                 <h2>
                   <ShieldCheck />

@@ -2,6 +2,10 @@
 
 ## VYRON Phase 1 development preview
 
+### Milestone 3
+
+Added shared panels, notices, status indicators and validated meters. Updated light and dark surfaces, responsive chat, focus and reduced motion. The web build and 25 interface tests passed. Physical scaling checks remain.
+
 ### Milestone 2
 
 Branded the boot screen, About links, installed description and CLI surfaces. Kept package names, keyring service, upstream analytics disclosure and legacy schemes compatible. CLI tests passed 852 cases with one skip. The desktop web build passed. Physical install review is pending.

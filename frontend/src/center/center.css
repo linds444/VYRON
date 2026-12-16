@@ -495,3 +495,248 @@ dialog.center.capture {
 dialog.capture::backdrop {
   background: rgb(3 8 14 / 78%);
 }
+
+/* Shared surfaces, legible at browser zoom and native display scaling. */
+html.dark {
+  --color-surface: #101923;
+  --color-input-bg: #101923;
+  --color-input-border: #395266;
+  --color-accent-hover: #72f3eb;
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-error: #ff9096;
+  --color-user-bubble: #125257;
+  --color-user-bubble-text: #efffff;
+  color-scheme: dark;
+}
+.vx {
+  --ice: #38bdf8;
+  --good: #34d399;
+  --warn: #fbbf24;
+  --bad: #ff9096;
+}
+.vx :is(button, a, select, input) {
+  transition:
+    background-color 0.16s,
+    border-color 0.16s,
+    color 0.16s;
+}
+.vx :is(button, a, select):focus-visible {
+  outline-offset: -2px;
+}
+.vx :is(button, select, input, textarea),
+.row > * {
+  max-width: 100%;
+  min-width: 0;
+}
+.vx .bar {
+  background: color-mix(in srgb, #101923 87%, transparent);
+  backdrop-filter: blur(18px);
+}
+.vx .bar .command {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.vx .bar svg,
+.center h2 svg {
+  flex-shrink: 0;
+}
+.vx .center,
+.vx .rail,
+.vx .bar {
+  color-scheme: dark;
+}
+.center .row {
+  flex-wrap: wrap;
+  row-gap: 5px;
+}
+.center .row b {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.center h2 a {
+  padding: 4px;
+  border-radius: 6px;
+}
+.center h2 a:hover {
+  background: #40ded61a;
+}
+.indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.indicator::before {
+  content: "";
+  border-radius: 50%;
+  background: currentColor;
+  width: 7px;
+  height: 7px;
+  flex: none;
+}
+.indicator[data-tone="good"] {
+  color: var(--good);
+}
+.indicator[data-tone="warning"] {
+  color: var(--warn);
+}
+.indicator[data-tone="error"],
+.vx-notice[data-kind="error"] {
+  color: var(--bad);
+}
+.vx-notice {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 12px 0;
+}
+.vx-notice[data-kind="loading"]::before {
+  content: "";
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  margin-right: 8px;
+  animation: orbit 1s linear infinite;
+}
+.empty-meter {
+  height: 5px;
+  margin: 8px 0 4px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(
+    110deg,
+    transparent 0 4px,
+    var(--line) 4px 6px
+  );
+}
+.vx table {
+  border-collapse: collapse;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.vx :is(th, td) {
+  text-align: left;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.vx .chat-workspace {
+  container-type: inline-size;
+  position: relative;
+}
+@container (max-width: 740px) {
+  .chat-system {
+    position: absolute;
+    right: 0;
+    top: 0;
+    z-index: 20;
+    box-shadow: -14px 0 42px #0004;
+    max-width: 100%;
+    min-width: 0 !important;
+  }
+}
+@media (max-width: 560px) {
+  .vx .bar .command {
+    width: auto;
+    gap: 0;
+  }
+  .bar button {
+    flex-shrink: 0;
+  }
+  .bar .command {
+    flex-shrink: 1;
+  }
+  .bar .command svg {
+    width: 16px;
+  }
+  .center .actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .center .actions a {
+    flex-direction: row;
+    font-size: 12px;
+  }
+  .orb svg {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .center .title {
+    flex-wrap: wrap;
+  }
+}
+html.light .vx {
+  --cyan: #056572;
+  --muted: #435973;
+  --line: #c8d7e1;
+  --good: #006943;
+  --warn: #895000;
+  --bad: #b12237;
+  --color-text-secondary: #48596b;
+  --color-text-tertiary: #53647a;
+  --color-accent: #056572;
+}
+html.light .vx :is(.bar, .rail, .center) {
+  color-scheme: light;
+  background: #f1f6fa;
+  color: #142a3b;
+}
+html.light
+  .vx
+  :is(
+    .center section,
+    .bar .command,
+    .center select,
+    .center input,
+    .center textarea,
+    .center button,
+    .actions a
+  ) {
+  background: #fff;
+  color: #153347;
+  border-color: var(--line);
+}
+html.light .vx :is(.rail nav a, .row b, .meter b) {
+  color: #1b3b50;
+}
+html.light
+  .vx
+  :is(
+    .rail nav a.active,
+    .rail nav a:hover,
+    .actions a:hover,
+    .center button:hover
+  ) {
+  background: #d1f2ef;
+  color: #064d51;
+}
+html.light .vx .center .hero {
+  background: radial-gradient(ellipse, #c8eef2, #f9fdff 70%);
+}
+html.light .vx .bar .stop {
+  background: #ffebec;
+  color: #972534;
+  border-color: #dc999d;
+}
+html.light .vx .meter progress::-webkit-progress-bar {
+  background: #d7e4ed;
+}
+html.light .vx .meter progress::-webkit-progress-value {
+  background: #077688;
+}
+html.light .vx .center h2 a:hover {
+  background: #d1f2ef;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
