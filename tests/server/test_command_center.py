@@ -77,3 +77,19 @@ def test_inspection_and_source():
     assert response.json()["findings"][0]["rule"] == "S105"
     assert "test-fixture-only" not in response.text
     assert client.post(path, content="x" * 262145).status_code == 413
+
+
+def test_gpu_missing_and_multiple_devices(monkeypatch):
+    from types import SimpleNamespace
+
+    from openjarvis.telemetry.gpu_monitor import GpuMonitor
+
+    monitor = GpuMonitor()
+    try:
+        monkeypatch.setattr(monitor, "_poll_once", lambda: [])
+        assert monitor.current_utilization() is None
+        samples = [SimpleNamespace(utilization_pct=n) for n in (0, 40)]
+        monkeypatch.setattr(monitor, "_poll_once", lambda: samples)
+        assert monitor.current_utilization() == 20
+    finally:
+        monitor.close()

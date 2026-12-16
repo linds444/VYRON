@@ -41,6 +41,16 @@ def host():
     }
 
 
+def gpu_utilization():
+    from openjarvis.telemetry.gpu_monitor import GpuMonitor
+
+    monitor = GpuMonitor()
+    try:
+        return monitor.current_utilization()
+    finally:
+        monitor.close()
+
+
 @router.get("/metrics")
 def metrics():
     global _sample
@@ -56,6 +66,7 @@ def metrics():
         result = {
             **host(),
             "cpu": psutil.cpu_percent(interval=0.1),
+            "gpu": gpu_utilization(),
             "memory": psutil.virtual_memory().percent,
             "disk": psutil.disk_usage(Path.home()).percent,
             "network": rate,

@@ -32,6 +32,7 @@ import { isEmbedOnlyModel } from "../lib/model-capabilities";
 
 interface Metrics {
   cpu: number;
+  gpu: number | null;
   memory: number;
   disk: number;
   network: number | null;
@@ -284,7 +285,7 @@ export default function Center() {
                     ["CPU", Cpu, data?.cpu],
                     ["Memory", MemoryStick, data?.memory],
                     ["Disk", HardDrive, data?.disk],
-                    ["GPU", Gpu, null],
+                    ["GPU", Gpu, data?.gpu],
                     ["Network", Network, data?.network],
                   ] as const
                 ).map(([label, Icon, value]) => (
