@@ -2,6 +2,8 @@
 
 ## VYRON Phase 1 development preview
 
+[Desktop revision a77ddc4c](https://github.com/linds444/VYRON/actions/runs/49898231536) passed Apple Silicon and Windows x64 packaging. See [current packages](TESTING.md#current-development-packages). The offline suite passed 10,219 cases with 76 skips. All 191 frontend tests passed.
+
 ### Milestone 2
 
 Branded the boot screen, About links, installed description and CLI surfaces. Kept package names, keyring service, upstream analytics disclosure and legacy schemes compatible. CLI tests passed 852 cases with one skip. The desktop web build passed. Physical install review is pending.

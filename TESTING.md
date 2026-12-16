@@ -2,16 +2,26 @@
 
 ## Current development packages
 
-[Platform run 49843068082](https://github.com/linds444/VYRON/actions/runs/49843068082) succeeded at [344be199](https://github.com/linds444/VYRON/commit/344be1991715823d4b982badea627a3a066582c1). Windows passed on the first attempt. GitHub had no macOS runner available on that attempt. The Mac rerun passed. Both platforms ran frontend tests, the webview build, Rust library tests and Tauri packaging. GitHub reported both archives available at verification with 14-day retention. Repository access may be required.
+[Platform run 49898231536](https://github.com/linds444/VYRON/actions/runs/49898231536) passed on macOS ARM64 and Windows x64 at [a77ddc4c](https://github.com/linds444/VYRON/commit/a77ddc4c72dd0a8f3a2d3e335366f24ed27e48c9). Both jobs passed frontend tests, the desktop web build, Rust library tests and Tauri packaging. GitHub listed both downloads as available with 14-day retention at verification. Repository access may be required.
 
 | Platform | Package | Archive bytes |
 | --- | --- | ---: |
-| macOS ARM64 | [VYRON.app](https://github.com/linds444/VYRON/actions/runs/49843068082/artifacts/17042334814) | 9,311,708 |
-| Windows x64 | [VYRON NSIS installer](https://github.com/linds444/VYRON/actions/runs/49843068082/artifacts/17021329928) | 6,820,423 |
+| macOS ARM64 | [VYRON.app](https://github.com/linds444/VYRON/actions/runs/49898231536/artifacts/17047896736) | 9,317,911 |
+| Windows x64 | [VYRON NSIS installer](https://github.com/linds444/VYRON/actions/runs/49898231536/artifacts/17046912244) | 6,826,562 |
 
-The newer branch changes add the verification script, tests and documentation. Desktop sources match the package revision. These builds lack production signing and notarization. Installation, real desktop interaction, camera, microphone and model operation remain unverified on target devices.
+## Milestones 2–6 verification
 
-The final Linux offline run with the acceptance script tests passed **10,217 tests**, skipped 76 and emitted 604 warnings in 142.57 seconds. The frontend passed **185 tests**. Ruff lint and formatting passed on src, tests and scripts/verify_phase_one.py. Live, cloud and hub tests were excluded. The model registries returned HTTP 403 in this workspace.
+The Linux regression run passed **10,219 tests**, skipped 76 and emitted 612 warnings in 147.95 seconds. Live, cloud and hub tests were excluded. All **191 frontend tests** passed. Ruff lint and formatting passed on src and tests. The npm audit reported zero findings.
+
+| Area | Evidence | Remaining hands-on acceptance |
+| --- | --- | --- |
+| Identity | 852 CLI tests passed and one skipped. Both platform builds packaged the new startup and About surfaces | Inspect installed names, icons, tray, and migration |
+| Interface | Rendering tests distinguish unavailable metrics from measured zero. Responsive layout, theme and motion styles compiled | Inspect Retina and Windows scaling, contrast and keyboard focus |
+| Navigation | Fourteen distinct module paths, empty queries and keyboard navigation to Memory tested | Verify native shortcut collisions and accessibility on target systems |
+| Command Center | Core state mapping and dashboard capture lifecycle tested with simulated devices | Compare metrics against OS monitors and test real media permissions |
+| Chat | 81 route tests passed, including direct, configured and unavailable agent choices. Local search and cancellation lifetime tested | Exercise installed models, memory, speaking and visual context with real devices |
+
+These development packages lack production signing and notarization. Follow the [acceptance checklist](DEVELOPMENT.md#milestones-26-acceptance) on target hardware. Earlier measurements and failures are retained below for comparison.
 
 ## Local baseline and regression comparison
 
