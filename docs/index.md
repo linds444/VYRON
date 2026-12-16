@@ -1,5 +1,5 @@
 ---
-title: OpenJarvis
+title: VYRON
 description: Personal AI, On Personal Devices
 search:
   boost: 2
@@ -7,11 +7,10 @@ hide:
   - navigation
 ---
 
-# Personal AI, On Personal Devices
+# VYRON Command Center
 
 <p class="hero-tagline">
-OpenJarvis is a research framework for composable, on-device AI systems.
-Build personal AI that runs on your hardware. Cloud APIs are optional.
+VYRON is an independent desktop assistant built on Stanford OpenJarvis. The Phase 1 preview adds local system information, approval-based desktop actions, voice and vision controls, and defensive security checks.
 </p>
 
 <div class="grid cards" markdown>
@@ -36,82 +35,9 @@ OpenJarvis is that stack. It is a framework for local-first personal AI, built a
 
 ---
 
-## Get Started
+## Get started
 
-=== "Browser App"
-
-    Run the full chat UI locally with one script:
-
-    ```bash
-    git clone https://github.com/open-jarvis/OpenJarvis.git
-    cd OpenJarvis
-    ./scripts/quickstart.sh
-    ```
-
-    This installs dependencies, starts Ollama + a local model, launches the backend
-    and frontend, and opens `http://localhost:5173` in your browser.
-
-=== "Desktop App"
-
-    The desktop app is a native window for the OpenJarvis UI.
-    The backend (Ollama + inference) runs on your machine — start it first, then open the app.
-
-    **Step 1.** Start the backend:
-
-    ```bash
-    git clone https://github.com/open-jarvis/OpenJarvis.git
-    cd OpenJarvis
-    ./scripts/quickstart.sh
-    ```
-
-    **Step 2.** Download and open the desktop app:
-
-    [Download for macOS](https://github.com/open-jarvis/OpenJarvis/releases/latest/download/OpenJarvis_universal.dmg){ .md-button .md-button--primary }
-
-    Also available for [Windows](https://github.com/open-jarvis/OpenJarvis/releases/latest/download/OpenJarvis_x64-setup.exe), [Linux (DEB)](https://github.com/open-jarvis/OpenJarvis/releases/latest/download/OpenJarvis_amd64.deb), and [Linux (RPM)](https://github.com/open-jarvis/OpenJarvis/releases/latest/download/OpenJarvis_x86_64.rpm). See the [Downloads](downloads.md) page for details.
-
-    The app connects to `http://localhost:8000` automatically.
-
-    !!! warning "macOS first launch"
-
-        Run `xattr -cr /Applications/OpenJarvis.app` if the app shows as "damaged".
-
-=== "Python SDK"
-
-    ```python
-    from openjarvis import Jarvis
-
-    j = Jarvis()                              # auto-detect engine
-    response = j.ask("Explain quicksort.")
-    print(response)
-    ```
-
-    For more control, use `ask_full()` to get usage stats, model info, and tool results:
-
-    ```python
-    result = j.ask_full(
-        "What is 2 + 2?",
-        agent="orchestrator",
-        tools=["calculator"],
-    )
-    print(result["content"])       # "4"
-    print(result["tool_results"])  # [{tool_name: "calculator", ...}]
-    ```
-
-=== "CLI"
-
-    ```bash
-    jarvis ask "What is the capital of France?"
-
-    jarvis ask --agent orchestrator --tools calculator "What is 137 * 42?"
-
-    jarvis serve --port 8000
-
-    jarvis memory index ./docs/
-    jarvis memory search "configuration options"
-    ```
-
----
+Read [Installation](getting-started/installation.md) for the source checkout or [Desktop builds](downloads.md) for test packages. Chat uses your configured model provider. OpenJarvis remains the underlying framework and retains its package and command names.
 
 ## Five Primitives for Personal AI
 

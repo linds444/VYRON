@@ -42,6 +42,8 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
+  operation.setState(operation.getInitialState(), true);
 });
 async function click(name: string) {
   const button = Array.from(document.querySelectorAll("button")).find(
@@ -147,4 +149,52 @@ it("blocks launches before dispatch in Observe mode", async () => {
   await run("app.open.calculator");
   expect(invoke).not.toHaveBeenCalled();
   expect(operation.getState().audit[0]).toContain("Blocked");
+});
+
+it("checks both the native process result and subsequent shared-screen samples", async () => {
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
+  navigator.mediaDevices.getDisplayMedia = vi.fn().mockResolvedValue(stream);
+  vi.mocked(invoke).mockResolvedValueOnce({
+    output: "Calculator running",
+    elapsed_ms: 11,
+  });
+  operation.setState({ assisted: true });
+  vi.spyOn(HTMLVideoElement.prototype, "videoWidth", "get").mockReturnValue(
+    640,
+  );
+  vi.spyOn(HTMLVideoElement.prototype, "videoHeight", "get").mockReturnValue(
+    480,
+  );
+  const frame = vi
+    .fn()
+    .mockReturnValueOnce({ data: new Uint8ClampedArray(96 * 54 * 4) })
+    .mockReturnValue({ data: new Uint8ClampedArray(96 * 54 * 4).fill(100) });
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    getImageData: frame,
+    drawImage: vi.fn(),
+  } as unknown as CanvasRenderingContext2D);
+  await act(async () =>
+    root.render(
+      <MemoryRouter>
+        <Vision />
+      </MemoryRouter>,
+    ),
+  );
+  expect(navigator.mediaDevices.getDisplayMedia).not.toHaveBeenCalled();
+  await click("Share screen or window");
+  expect(invoke).not.toHaveBeenCalled();
+  await click("Open Calculator and compare frames");
+  expect(invoke).toHaveBeenCalledWith("run_operator", {
+    action: "app.open.calculator",
+    assisted: true,
+  });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  });
+  expect(frame).toHaveBeenCalledTimes(2);
+  expect(document.body.textContent).toContain(
+    "Calculator process verified. 100.0%",
+  );
+  await click("Stop capture");
+  expect(stop).toHaveBeenCalledOnce();
 });
