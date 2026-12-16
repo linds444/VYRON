@@ -943,7 +943,7 @@ export function SettingsPage() {
           </Section>
 
           {/* Updates */}
-          <Section title="Updates">
+          {import.meta.env.VITE_VYRON_UPDATES === "true" ? <Section title="Updates">
             <SettingRow label="Auto-update" description="Check for new desktop builds automatically every 30 minutes">
               <button
                 onClick={() => handleAutoUpdateToggle(!autoUpdateEnabled)}
@@ -973,7 +973,7 @@ export function SettingsPage() {
                 {updateCheckState === 'idle' && 'Check now'}
               </button>
             </SettingRow>
-          </Section>
+          </Section> : <Section title="Updates"><p>Automatic updates are disabled for this development build.</p></Section>}
 
           {/* About */}
           <Section title="About">

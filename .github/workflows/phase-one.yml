@@ -34,3 +34,15 @@ jobs:
       - run: npm run build:tauri
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
       - run: npm run tauri -- build --bundles ${{ matrix.bundle }}
+      - name: Preserve macOS bundle permissions
+        if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent src-tauri/target/release/bundle/macos/VYRON.app VYRON-macOS.zip
+      - name: Retain test package
+        uses: actions/upload-artifact@v6
+        with:
+          name: VYRON-${{ runner.os }}-${{ runner.arch }}-test
+          path: |
+            frontend/VYRON-macOS.zip
+            frontend/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14

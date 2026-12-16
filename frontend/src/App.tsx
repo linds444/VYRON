@@ -4,7 +4,6 @@ import { Routes, Route } from 'react-router';
 import { Layout } from './center/Shell';
 import { SettingsPage } from './pages/SettingsPage';
 
-
 import { CommandPalette } from './components/CommandPalette';
 import { SetupScreen } from './components/SetupScreen';
 import { Toaster } from './components/ui/sonner';
