@@ -1,11 +1,28 @@
 ---
 title: Installation
-description: Get OpenJarvis running — browser app, desktop app, CLI, or Python SDK
+description: Set up VYRON or consult the upstream framework guide
 search:
   boost: 3
 ---
 
-# Installation
+# VYRON installation
+
+Use Python 3.12, uv, stable Rust, Node 24 and npm 11.19 or newer.
+
+```sh
+git clone -b vyron/phase-1 https://github.com/linds444/VYRON.git
+cd VYRON
+uv sync --locked --extra dev --extra desktop --group desktop-native
+cd frontend
+npm ci
+npm run tauri -- dev
+```
+
+See the [development guide](https://github.com/linds444/VYRON/blob/vyron/phase-1/DEVELOPMENT.md) for platform prerequisites and speech setup. See [test builds](../downloads.md) for packaging status.
+
+## Upstream OpenJarvis reference
+
+The remaining instructions describe the original framework. Its installers download OpenJarvis. Use the VYRON checkout above for this preview.
 
 OpenJarvis runs entirely on your hardware. Choose the interface that fits your workflow.
 

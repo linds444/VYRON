@@ -163,11 +163,12 @@ export function MessageBubble({ message, isLive = false }: Props) {
 
       {/* Tool calls */}
       {message.toolCalls && message.toolCalls.length > 0 && (
-        <div className="mb-3 flex flex-col gap-2">
+        <details className="mb-3" open={isLive}>
+          <summary className="cursor-pointer text-sm">Tool timeline · {message.toolCalls.length}</summary>
           {message.toolCalls.map((tc) => (
             <ToolCallCard key={tc.id} toolCall={tc} />
           ))}
-        </div>
+        </details>
       )}
 
       {/* Audio player (e.g. morning digest) */}

@@ -1,84 +1,17 @@
----
-title: Downloads
-description: Download the OpenJarvis desktop app, browser app, CLI, or Python SDK
----
+# VYRON desktop builds
 
-# Downloads
+[Open platform checks](https://github.com/linds444/VYRON/actions/workflows/phase-one.yml) and select a successful build from the vyron/phase-1 branch. Sign in to GitHub to access available artifacts. Test packages expire after 14 days.
 
-OpenJarvis runs entirely on your hardware. Choose the interface that fits your workflow.
+| Platform | Test package | Verification needed |
+| --- | --- | --- |
+| macOS | ZIP containing VYRON.app | Architecture, Gatekeeper, microphone, camera, screen and Accessibility |
+| Windows | NSIS setup executable | WebView2, Windows permissions, UI Automation and shortcuts |
 
----
+The test packages have no production signing or notarization. Keep platform security protections enabled. For installation from source, see [Installation](getting-started/installation.md). The [feature matrix](https://github.com/linds444/VYRON/blob/vyron/phase-1/ROADMAP.md) identifies incomplete features.
 
-## Desktop App
+## Upstream OpenJarvis reference
 
-The desktop app is a native window for the OpenJarvis chat UI. All inference and backend
-processing happens on your local machine — the app connects to the backend you start locally.
-
-!!! info "Backend required"
-    Start the backend before opening the desktop app. The quickstart script handles everything:
-    ```bash
-    git clone https://github.com/open-jarvis/OpenJarvis.git && cd OpenJarvis
-    ./scripts/quickstart.sh
-    ```
-
-### Download
-
-| Platform | Download | Notes |
-|----------|----------|-------|
-| macOS (Universal) | [:material-download: **OpenJarvis.dmg**](https://github.com/open-jarvis/OpenJarvis/releases/latest/download/OpenJarvis_universal.dmg) | Apple Silicon + Intel |
-| Windows (x64) | [:material-download: **OpenJarvis-setup.exe**](https://github.com/open-jarvis/OpenJarvis/releases/latest/download/OpenJarvis_x64-setup.exe) | Windows 10+ |
-| Windows (ARM64) | [:material-download: **OpenJarvis-arm64-setup.exe**](https://github.com/open-jarvis/OpenJarvis/releases/latest/download/OpenJarvis_arm64-setup.exe) | Windows 11 on ARM |
-| Linux (DEB) | [:material-download: **OpenJarvis.deb**](https://github.com/open-jarvis/OpenJarvis/releases/latest/download/OpenJarvis_amd64.deb) | Ubuntu, Debian |
-| Linux (RPM) | [:material-download: **OpenJarvis.rpm**](https://github.com/open-jarvis/OpenJarvis/releases/latest/download/OpenJarvis_x86_64.rpm) | Fedora, RHEL |
-| Linux (AppImage) | [:material-download: **OpenJarvis.AppImage**](https://github.com/open-jarvis/OpenJarvis/releases/latest/download/OpenJarvis_amd64.AppImage) | Any distro |
-
-!!! tip "All releases"
-    Browse all versions on the [GitHub Releases](https://github.com/open-jarvis/OpenJarvis/releases) page.
-
-### macOS: "app is damaged" fix
-
-macOS Gatekeeper quarantines apps downloaded from the internet that aren't notarized
-by Apple. If you see **"OpenJarvis is damaged and can't be opened"**, run this in
-Terminal to clear the quarantine flag:
-
-```bash
-xattr -cr /Applications/OpenJarvis.app
-```
-
-Then open the app normally. If you installed from the DMG but haven't moved it to
-`/Applications` yet, point the command at wherever the `.app` bundle is:
-
-```bash
-xattr -cr ~/Downloads/OpenJarvis.app
-```
-
-!!! note
-    This is standard for open-source macOS apps distributed outside the App Store.
-    The command removes the quarantine extended attribute — it does not modify the app.
-
-### What's included
-
-The desktop app provides:
-
-- **Full chat UI** — same interface as the browser app, in a native window
-- **Energy monitoring** — real-time power consumption tracking
-- **Telemetry dashboard** — token throughput, latency, and cost comparison vs. cloud models
-- **System tray** — quick access without keeping a terminal open
-
-The backend (Ollama, Python API server, inference) runs separately on your machine.
-
-### Build from source
-
-```bash
-git clone https://github.com/open-jarvis/OpenJarvis.git
-cd OpenJarvis/desktop
-npm install
-npm run tauri build
-```
-
-The built installer will be in `frontend/src-tauri/target/release/bundle/`.
-
----
+The following commands and examples belong to the original framework.
 
 ## Browser App
 

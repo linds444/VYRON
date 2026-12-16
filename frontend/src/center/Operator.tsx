@@ -1,0 +1,251 @@
+import { create } from "zustand";
+import { useEffect } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { Link } from "react-router";
+import { isTauri } from "../lib/api";
+import { useAppStore } from "../lib/store";
+
+type Capability = {
+  label: string;
+  permission:
+    | "Application control"
+    | "Window metadata"
+    | "Accessibility"
+    | "Security inspection";
+  risk: "Low" | "Sensitive" | "Changes desktop";
+};
+// Informational metadata only. The Rust plan remains authoritative.
+export const actions = {
+  "app.open.calculator": {
+    label: "Open Calculator",
+    permission: "Application control",
+    risk: "Changes desktop",
+  },
+  "app.open.editor": {
+    label: "Open TextEdit or Notepad",
+    permission: "Application control",
+    risk: "Changes desktop",
+  },
+  "window.list": {
+    label: "List window titles",
+    permission: "Window metadata",
+    risk: "Sensitive",
+  },
+  "accessibility.inspect": {
+    label: "Inspect Calculator controls",
+    permission: "Accessibility",
+    risk: "Sensitive",
+  },
+  "security.status": {
+    label: "Check firewall and encryption",
+    permission: "Security inspection",
+    risk: "Low",
+  },
+} as const satisfies Record<string, Capability>;
+type Action = keyof typeof actions;
+type Result = { output: string; elapsed_ms: number };
+interface Operation {
+  assisted: boolean;
+  paused: boolean;
+  pending?: Action;
+  status: string;
+  result?: Result;
+  audit: string[];
+  returned: number;
+  errors: number;
+  denied: number;
+  cancelled: number;
+}
+export const operation = create<Operation>(() => ({
+  assisted: false,
+  paused: false,
+  status: "Idle",
+  audit: [],
+  returned: 0,
+  errors: 0,
+  denied: 0,
+  cancelled: 0,
+}));
+function log(id: string, action: Action, status: string) {
+  const line = action + " · " + status + " · " + id;
+  operation.setState((s) => ({
+    audit: [new Date().toLocaleTimeString() + " · " + line, ...s.audit].slice(
+      0,
+      50,
+    ),
+  }));
+  useAppStore.getState().addLogEntry({
+    timestamp: Date.now(),
+    level: "info",
+    category: "tool",
+    message: line,
+  });
+}
+export async function run(action: Action) {
+  const { pending, assisted } = operation.getState();
+  if (pending || operation.getState().paused || !isTauri()) return;
+  const id = crypto.randomUUID();
+  if (actions[action].permission === "Application control" && !assisted) {
+    operation.setState((s) => ({ denied: s.denied + 1 }));
+    log(id, action, "Blocked in Observe mode");
+    return;
+  }
+  operation.setState({
+    pending: action,
+    result: undefined,
+    status: "Awaiting approval or verification",
+  });
+  log(id, action, "Requested");
+  try {
+    const result = await invoke<Result>("run_operator", { action, assisted });
+    if (
+      !result ||
+      typeof result.output !== "string" ||
+      !result.output.trim() ||
+      !Number.isFinite(result.elapsed_ms) ||
+      result.elapsed_ms < 0
+    )
+      throw Error("Invalid adapter response");
+    operation.setState((s) => ({
+      status: "Native check returned",
+      result,
+      returned: s.returned + 1,
+    }));
+    log(id, action, "Returned in " + result.elapsed_ms + " ms");
+    return result;
+  } catch (error) {
+    operation.setState((s) => ({
+      status: String(error),
+      denied: s.denied + Number(error === "Denied"),
+      cancelled: s.cancelled + Number(error === "Cancelled"),
+      errors: s.errors + Number(error !== "Denied" && error !== "Cancelled"),
+    }));
+    log(
+      id,
+      action,
+      error === "Denied"
+        ? "Denied"
+        : error === "Cancelled"
+          ? "Cancelled"
+          : "Unverified",
+    );
+  } finally {
+    operation.setState({ pending: undefined });
+  }
+}
+export function stopNative() {
+  if (isTauri())
+    void invoke("stop_operator").catch(() =>
+      operation.setState({ status: "Stop could not be confirmed" }),
+    );
+}
+export function OperatorStatus({ stop }: { stop: () => void }) {
+  const pending = operation((s) => s.pending);
+  useEffect(() => {
+    if (!isTauri()) return;
+    const registration = listen("vyron-stop", stop);
+    return () => {
+      void registration.then((f) => f());
+    };
+  }, [stop]);
+  return pending ? (
+    <div className="ops" role="status">
+      {actions[pending].label} · Awaiting approval or verification{" "}
+      <button onClick={stop}>Stop</button>
+    </div>
+  ) : null;
+}
+export function Operator() {
+  const {
+    pending,
+    assisted,
+    status,
+    result,
+    audit,
+    returned,
+    denied,
+    errors,
+    cancelled,
+  } = operation();
+  const paused = operation((s) => s.paused);
+  return (
+    <>
+      <h1>Live Operator</h1>
+      <section>
+        <h2>Native actions</h2>
+        {!isTauri() && <p>Requires VYRON desktop on macOS or Windows.</p>}
+        <p>
+          Each action requires a separate system dialog. Window titles and
+          accessible labels may contain private information. Results stay in
+          this session. Each approved check times out after 10 seconds.
+        </p>
+        <div className="row">
+          <select
+            disabled={!!pending}
+            aria-label="Permission mode"
+            value={assisted ? "assisted" : "observe"}
+            onChange={(e) =>
+              operation.setState({ assisted: e.target.value === "assisted" })
+            }
+          >
+            <option value="observe">Observe</option>
+            <option value="assisted">Assisted</option>
+          </select>
+          <button
+            onClick={() => {
+              if (!paused) stopNative();
+              operation.setState({ paused: !paused });
+            }}
+          >
+            {paused ? "Resume" : "Pause and cancel"}
+          </button>
+        </div>
+        {(Object.keys(actions) as Action[]).map((k) => (
+          <div key={k} className="row">
+            <div>
+              <code>{k}</code>
+              <p>
+                {actions[k].permission} · {actions[k].risk}
+              </p>
+            </div>
+            <button
+              disabled={
+                paused ||
+                !isTauri() ||
+                !!pending ||
+                (!assisted && actions[k].permission === "Application control")
+              }
+              onClick={() => run(k)}
+            >
+              {actions[k].label}
+            </button>
+          </div>
+        ))}
+        <p role="status">{status}</p>
+        {result && (
+          <>
+            <p>{result.elapsed_ms} ms after approval</p>
+            <pre>{result.output}</pre>
+          </>
+        )}
+        <div className="row">
+          <Link to="/chat">Return to chat</Link>
+          <Link to="/vision?screen">Inspect screen ↗</Link>
+        </div>
+      </section>
+      <section>
+        <h2>Session audit</h2>
+        <p>
+          {returned} returned · {denied} denied · {cancelled} cancelled ·{" "}
+          {errors} unverified
+        </p>
+        {audit.length ? (
+          audit.map((line, i) => <p key={i}>{line}</p>)
+        ) : (
+          <p>No operator actions requested</p>
+        )}
+      </section>
+    </>
+  );
+}

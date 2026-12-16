@@ -106,7 +106,7 @@ jobs:
         shell: bash
         run: |
           node frontend/src-tauri/scripts/verify-arm64-pe.mjs \
-            frontend/src-tauri/target/aarch64-pc-windows-msvc/release/openjarvis-desktop.exe \
+            frontend/src-tauri/target/aarch64-pc-windows-msvc/release/vyron-desktop.exe \
             frontend/src-tauri/binaries/ollama-aarch64-pc-windows-msvc.exe \
             frontend/src-tauri/binaries/ollama-runtime-aarch64-pc-windows-msvc/lib/ollama/llama-server.exe
           frontend/src-tauri/binaries/ollama-aarch64-pc-windows-msvc.exe --version
@@ -619,7 +619,7 @@ jobs:
         shell: bash
         run: |
           node frontend/src-tauri/scripts/verify-arm64-pe.mjs \
-            frontend/src-tauri/target/aarch64-pc-windows-msvc/release/openjarvis-desktop.exe \
+            frontend/src-tauri/target/aarch64-pc-windows-msvc/release/vyron-desktop.exe \
             frontend/src-tauri/binaries/ollama-aarch64-pc-windows-msvc.exe \
             frontend/src-tauri/binaries/ollama-runtime-aarch64-pc-windows-msvc/lib/ollama/llama-server.exe
 
@@ -698,12 +698,12 @@ jobs:
             gh release upload "$STABLE_TAG" "$DOWNLOAD_DIR/$alias" \
               --repo "$GITHUB_REPOSITORY" --clobber
           done <<EOF
-          OpenJarvis_${VERSION}_universal.dmg OpenJarvis_universal.dmg
-          OpenJarvis_${VERSION}_x64-setup.exe OpenJarvis_x64-setup.exe
-          OpenJarvis_${VERSION}_arm64-setup.exe OpenJarvis_arm64-setup.exe
-          OpenJarvis_${VERSION}_amd64.deb OpenJarvis_amd64.deb
-          OpenJarvis-${VERSION}-1.x86_64.rpm OpenJarvis_x86_64.rpm
-          OpenJarvis_${VERSION}_amd64.AppImage OpenJarvis_amd64.AppImage
+          VYRON_${VERSION}_universal.dmg VYRON_universal.dmg
+          VYRON_${VERSION}_x64-setup.exe VYRON_x64-setup.exe
+          VYRON_${VERSION}_arm64-setup.exe VYRON_arm64-setup.exe
+          VYRON_${VERSION}_amd64.deb VYRON_amd64.deb
+          VYRON-${VERSION}-1.x86_64.rpm VYRON_x86_64.rpm
+          VYRON_${VERSION}_amd64.AppImage VYRON_amd64.AppImage
           EOF
 
       - name: Publish verified stable release

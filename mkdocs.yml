@@ -1,15 +1,16 @@
-site_name: OpenJarvis
-site_url: https://open-jarvis.github.io/OpenJarvis/
+site_name: VYRON
 site_description: Personal AI, On Personal Devices
 site_author: OpenJarvis Contributors
-repo_url: https://github.com/open-jarvis/OpenJarvis
-repo_name: open-jarvis/OpenJarvis
+repo_url: https://github.com/linds444/VYRON
+repo_name: linds444/VYRON
 edit_uri: edit/main/docs/
 
 copyright: Copyright &copy; 2026 OpenJarvis Contributors
 
 theme:
   name: material
+  logo: assets/vyron.svg
+  favicon: assets/vyron.svg
   custom_dir: docs/overrides
   language: en
   font:
@@ -134,17 +135,18 @@ extra_javascript:
 
 extra:
   version:
-    default: v1.0.0
+    default: Phase 1
   algolia:
     app_id: ""       # Fill after DocSearch approval
     api_key: ""      # Search-only key
     index_name: ""   # e.g. "openjarvis"
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/open-jarvis/OpenJarvis
+      link: https://github.com/linds444/VYRON
 
 nav:
   - Home: index.md
+  - Desktop builds: downloads.md
   - Getting Started:
       - Installation: getting-started/installation.md
       - macOS Guide: getting-started/macos.md

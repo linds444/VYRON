@@ -1,6 +1,17 @@
 # Changelog
 
-All notable changes to OpenJarvis are documented in this file.
+## VYRON Phase 1 development preview
+
+- Recorded the OpenJarvis baseline at 6643147c. Retained the Apache license, upstream guide, package namespace, storage paths and CLI compatibility.
+- Rebranded desktop setup, bundle, program metadata, icons, overlay, tray, release aliases, web manifest, main CLI and assistant defaults. Disabled automatic update checks pending fork-specific signing.
+- Added the command center, resource sampling, local diagnostics service, navigation, global command search, settings and performance links. Moved the existing chat to /chat and retained history, conversations, connectors, model management, agents and streaming.
+- Added reviewed text imports, retry drafts, conversation exports, expandable tool calls and global cancellation. Removed chat prompt excerpts from new request log messages.
+- Added fixed native action plans, permission and risk labels, per-request audit IDs, single-operation admission, a separate approval dialog, timeout, cancellation, accessibility inspection, process verification and session records. Added a visual comparison after a user-approved Calculator launch.
+- Reused speech and TTS integration, added microphone preview and device controls, discarded late media grants and limited visual inference to a user-submitted JPEG and local Ollama model.
+- Added passive process and network inspection, SHA-256 baseline comparison, optional tool discovery, isolated Ruff security analysis, export and OS checks.
+- Added desktop build checks, component and server tests, a loopback benchmark and the feature matrix. See ROADMAP.md for limitations.
+
+## OpenJarvis upstream history
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 

@@ -2,8 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>NSCameraUsageDescription</key>
+  <string>VYRON shows a local preview when you start your camera.</string>
   <key>NSMicrophoneUsageDescription</key>
-  <string>OpenJarvis uses your microphone to turn speech into text when you start recording.</string>
+  <string>VYRON uses your microphone to turn speech into text when you start recording.</string>
   <key>NSAppTransportSecurity</key>
   <dict>
     <!-- The desktop API URL is user-configurable, so it cannot be represented

@@ -1,0 +1,28 @@
+# Phase 1 feature matrix
+
+Development preview. A successful package build establishes compilation and bundling only. See [Testing](TESTING.md) for verification boundaries.
+
+| Milestone | Implemented | Remaining |
+| --- | --- | --- |
+| 1. Baseline | Repository map, baseline tests, local launch attempts and branch | Inventory the user's Mac and benchmark on target hardware |
+| 2. Identity | VYRON bundle, com.vyron.desktop, PNG/ICNS/ICO, tray, PWA, onboarding, prompts, release assets | Physical install review, key rotation, migration of previous webview history and review of upstream installer scripts |
+| 3. Interface | Dark responsive shell, fonts, SVG core, focus and reduced-motion styles, existing UI components | Full DPI, keyboard, light theme and contrast audit |
+| 4. Navigation | Fourteen destinations, searchable commands, collapse, desktop shortcut | In-app global binding editor and conflict reporting |
+| 5. Dashboard | Engine/API status, conversations, scheduled and running agents, approvals bell, CPU/RAM/disk/network, optional NVIDIA utilization | Native hardware coverage, persistent device and security summaries, more core states |
+| 6. Chat | Existing renderer, history, agent tools, streams, voice, text import, timeline, export, retry draft, links to operator and capture | Inline image context, retry without re-submitting a draft and draft persistence across modules |
+| 7. Live Operator | Fixed app launches, window listing, Calculator accessibility inspection, session pause and stop, before/after screen sampling | Verify OS behavior and permissions, focus/move/resize, semantic actions, verified visual targeting, human override, floating native status and bounded plans |
+| 8. Actions | Closed set of desktop actions, fixed parameters, risk and permission labels, validation, confirmation, timing and request IDs | Unified schema registry, durable audit storage and per-action policy, file and clipboard scopes |
+| 9. Voice | Existing transcription and spoken chat, record/stop, waveform, mic choice, local preview, volume/speed, transcription latency | Hands-free mode, VAD, streaming, output routing, verified wake-word model and hardware latency |
+| 10. Vision | Explicit camera/display selection, preview, downscaled snapshots, optional single-frame local Ollama questions | Hardware testing, adaptive regions, native capture fallback, voice plus vision and document workflows |
+| 11. Security | Passive process and socket snapshots, native firewall/encryption check, SHA-256, session baseline, tool detection, Python Ruff checks and JSON export | Persistent alerts, project scans, dependency/CVE correlation, signatures, opt-in threat feeds and agent-wide risk review |
+| 12. AI Core | Provider catalogue, selection and loading, recommendations, RAM heuristic and existing performance views | Model-specific VRAM/context reporting, routing across specialists and physical accelerator validation |
+| 13. Safety | Native allowlist with per-operation confirmation, local checks, emergency stop, OS keyring, no automatic visual dispatch | Unified enforcement for inherited tools, durable redacted audits, undo, interruption recovery, configurable grants and elevated modes |
+| 14. Performance | Lazy routes, bounded polling, cached OS metrics, reduced motion, tray and macOS overlay | Idle measurements on target hardware, persisted window placement, cross-monitor validation |
+| 15. Packaging | Tauri macOS app and Windows NSIS CI, existing release matrix, Linux tests | Signing, notarization, end-to-end installation and physical device checks |
+
+## Next priorities
+
+1. Test fresh installation, migration and the Calculator approval, cancellation and observation sequence on each OS. Verify the visible target before allowing semantic clicks.
+2. Run offline model, vision and speech acceptance on real hardware. Record model versions, latency, memory and thermal behavior. Keep unsupported features gated.
+3. Extend the permission registry across existing agents and add recoverable workflows before authorizing additional input, file mutation or delegated execution.
+4. Add opt-in directory integrity monitoring, project-level reports and alerts. Keep assessment evidence local.

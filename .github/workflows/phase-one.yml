@@ -1,0 +1,48 @@
+name: VYRON platform checks
+on:
+  push:
+    branches: [vyron/phase-1]
+    paths:
+      - '.github/workflows/phase-one.yml'
+      - 'frontend/src-tauri/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            bundle: app
+          - os: windows-latest
+            bundle: nsis
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm install --global npm@11.19.0
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:tauri
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
+      - run: npm run tauri -- build --bundles ${{ matrix.bundle }}
+      - name: Preserve macOS bundle permissions
+        if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent src-tauri/target/release/bundle/macos/VYRON.app VYRON-macOS.zip
+      - name: Retain test package
+        uses: actions/upload-artifact@v6
+        with:
+          name: VYRON-${{ runner.os }}-${{ runner.arch }}-test
+          path: |
+            frontend/VYRON-macOS.zip
+            frontend/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14

@@ -474,6 +474,9 @@ def create_app(
                 except Exception:
                     pass
 
+    from openjarvis.server.command_center import router as center_router
+
+    app.include_router(center_router)
     app.include_router(router)
     app.include_router(dashboard_router)
     app.include_router(comparison_router)

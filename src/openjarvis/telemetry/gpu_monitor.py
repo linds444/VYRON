@@ -184,6 +184,13 @@ class GpuMonitor:
 
     # -- polling thread internals ---------------------------------------------
 
+    def current_utilization(self) -> float | None:
+        """Average across readable GPUs, without starting a poller."""
+        samples = self._poll_once()
+        if not samples:
+            return None
+        return round(sum(s.utilization_pct for s in samples) / len(samples), 1)
+
     def _poll_once(self) -> List[GpuSnapshot]:
         """Read current metrics from all GPU devices."""
         snapshots: List[GpuSnapshot] = []

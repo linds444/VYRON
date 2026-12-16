@@ -1,0 +1,70 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+use tokio::sync::Mutex;
+
+static GENERATION: AtomicU64 = AtomicU64::new(0);
+static BUSY: Mutex<()> = Mutex::const_new(());
+
+#[tauri::command]
+pub fn stop_operator() {
+    GENERATION.fetch_add(1, Ordering::SeqCst);
+}
+
+#[derive(serde::Serialize)]
+pub struct Outcome {
+    output: String,
+    elapsed_ms: u128,
+}
+
+#[tauri::command]
+pub async fn run_operator(
+    window: tauri::WebviewWindow,
+    action: String,
+    assisted: bool,
+) -> Result<Outcome, String> {
+    if window.label() != "main" {
+        return Err("Main window required".into());
+    }
+    let _guard = BUSY.try_lock().map_err(|_| "Operator busy")?;
+    let generation = GENERATION.load(Ordering::SeqCst);
+    let plan = super::actions::plan(std::env::consts::OS, &action, assisted)?;
+    let app = window.clone();
+    let approved = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .message(plan.preview)
+            .title("VYRON • Approve once")
+            .buttons(MessageDialogButtons::OkCancel)
+            .blocking_show()
+    })
+    .await
+    .map_err(|_| "Approval unavailable")?;
+    if !approved {
+        return Err("Denied".into());
+    }
+    if generation != GENERATION.load(Ordering::SeqCst) {
+        return Err("Cancelled".into());
+    }
+    let start = Instant::now();
+    let mut command = tokio::process::Command::new(plan.executable);
+    command.args(plan.args).kill_on_drop(true);
+    #[cfg(windows)]
+    command.creation_flags(0x08000000);
+    let cancel = async {
+        while generation == GENERATION.load(Ordering::SeqCst) {
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+    };
+    tokio::select! {
+        biased;
+        _=cancel=>Err("Cancelled".into()),
+        _=tokio::time::sleep(Duration::from_secs(10))=>Err("Verification timed out".into()),
+        result=command.output()=>{
+            let out=result.map_err(|_|"Native adapter unavailable")?;
+            if !out.status.success() || out.stdout.iter().all(u8::is_ascii_whitespace){
+                return Err("Unable to verify. Check app availability and OS permissions.".into())
+            }
+            Ok(Outcome{output:String::from_utf8_lossy(&out.stdout).chars().take(16000).collect(),elapsed_ms:start.elapsed().as_millis()})
+        }
+    }
+}
