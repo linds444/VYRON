@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { useAppStore } from '../../lib/store';
@@ -28,11 +29,14 @@ export function ConversationList({ searchQuery }: Props) {
   const selectConversation = useAppStore((s) => s.selectConversation);
   const deleteConversation = useAppStore((s) => s.deleteConversation);
 
-  const filtered = searchQuery
-    ? conversations.filter((c) =>
-        c.title.toLowerCase().includes(searchQuery.toLowerCase()),
-      )
-    : conversations;
+  const filtered = useMemo(() => {
+    const term = searchQuery.trim().toLowerCase();
+    if (!term) return conversations;
+    return conversations.filter(c =>
+      c.title.toLowerCase().includes(term) ||
+      c.messages.some(message => message.content.toLowerCase().includes(term)),
+    );
+  }, [conversations, searchQuery]);
 
   if (filtered.length === 0) {
     return (
@@ -64,6 +68,7 @@ export function ConversationList({ searchQuery }: Props) {
             <button
               onClick={() => {
                 selectConversation(conv.id);
+                if (innerWidth < 760) useAppStore.getState().setSidebarOpen(false);
                 navigate('/chat');
               }}
               className="flex-1 text-left px-3 py-2 min-w-0 cursor-pointer"
@@ -86,8 +91,9 @@ export function ConversationList({ searchQuery }: Props) {
                 e.stopPropagation();
                 deleteConversation(conv.id);
               }}
+              aria-label={`Delete ${conv.title}`}
               disabled={isStreaming}
-              className="p-1.5 mr-1 rounded opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer disabled:cursor-not-allowed disabled:opacity-30"
+              className="p-1.5 mr-1 rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer disabled:cursor-not-allowed disabled:opacity-30"
               style={{ color: 'var(--color-text-tertiary)' }}
               onMouseEnter={(e) => {
                 if (!isStreaming) e.currentTarget.style.color = 'var(--color-error)';

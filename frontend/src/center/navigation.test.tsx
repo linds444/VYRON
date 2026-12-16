@@ -56,3 +56,47 @@ it("offers every module once and opens a keyboard match even without models", as
     vi.unstubAllGlobals();
   }
 });
+
+it("finds a conversation by body text without rendering the private match", async () => {
+  const { ConversationList } =
+    await import("../components/Sidebar/ConversationList");
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const previous = useAppStore.getState().conversations;
+  try {
+    useAppStore.setState({
+      conversations: [
+        {
+          id: "abc",
+          title: "Design notes",
+          model: "local",
+          createdAt: 1,
+          updatedAt: 2,
+          messages: [
+            {
+              role: "user",
+              id: "message",
+              content: "Private teal example",
+              timestamp: 1,
+            },
+          ],
+        },
+      ],
+    });
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <ConversationList searchQuery="TEAL" />
+        </MemoryRouter>,
+      ),
+    );
+    const html = container.innerHTML;
+    expect(html).toContain("Design notes");
+    expect(html).not.toContain("Private teal example");
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+    useAppStore.setState({ conversations: previous });
+  }
+});

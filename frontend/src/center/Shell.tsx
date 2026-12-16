@@ -135,8 +135,9 @@ export function Layout() {
                   <button
                     onClick={() => {
                       const s = useAppStore.getState();
-                      if (s.messages.length)
-                        s.createConversation(s.selectedModel);
+                      setQuery("");
+                      s.createConversation(s.selectedModel);
+                      if (innerWidth < 760) s.setSidebarOpen(false);
                     }}
                   >
                     <Plus size={15} /> New chat
@@ -183,7 +184,16 @@ export function Layout() {
             <kbd>{navigator.platform.includes("Mac") ? "⌘" : "Ctrl"} K</kbd>
           </button>
           {streaming && (
-            <button onClick={() => navigate("/chat")}>Generating…</button>
+            <button
+              onClick={() => {
+                const app = useAppStore.getState();
+                if (app.streamState.conversationId)
+                  app.selectConversation(app.streamState.conversationId);
+                navigate("/chat");
+              }}
+            >
+              Generating…
+            </button>
           )}
           <Clock />
           <ApprovalBell />

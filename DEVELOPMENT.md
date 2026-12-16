@@ -76,3 +76,11 @@ python scripts/verify_phase_one.py --voice --vision gemma3:4b
 ```
 
 The voice check requires Kokoro and faster-whisper. It synthesizes a fixed phrase in memory and checks for three words in the transcript. The vision check submits the repository's existing Slack icon JPEG and checks for a nonempty response. Neither evaluates answer quality, microphone input, camera permission or speaker playback. Server health checks can initiate model loading. Run only with a trusted local configuration.
+
+## Milestones 2–6 acceptance
+
+1. Confirm the splash, About panel, menu, launcher and command-line headings show VYRON. Retain the legacy jarvis command and OpenJarvis storage for compatibility.
+2. Resize Chat and the Command Center, switch appearance, enable reduced motion and use keyboard-only navigation. Check the system panel overlays narrow chats and closes cleanly.
+3. Press Command K or Ctrl K. Search for Memory and press Enter. Repeat with a missing query, then open a model. Collapse the desktop sidebar and confirm the preference survives a reload.
+4. Compare engine health with the server's /health endpoint. Model listing only indicates the selected ID is present in the provider inventory. Verify missing GPU data shows Unavailable. Open dashboard camera controls without starting a stream. Start capture explicitly, check Observing, then close controls and verify the device indicator turns off.
+5. Search for text inside a conversation. Test Automatic, Model only and the configured streaming agent when available. The selector applies across chats for this session. Deep Research follows its own workflow. Start a long response, navigate away and use Generating to return to the originating chat. Stop it, retry a plain prompt and inspect the timeline on a tool-bearing turn.

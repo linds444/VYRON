@@ -2,6 +2,10 @@
 
 ## VYRON Phase 1 development preview
 
+### Milestone 2
+
+Branded the boot screen, About links, installed description and CLI surfaces. Kept package names, keyring service, upstream analytics disclosure and legacy schemes compatible. CLI tests passed 852 cases with one skip. The desktop web build passed. Physical install review is pending.
+
 ### Milestone 3
 
 Added shared panels, notices, status indicators and validated meters. Updated light and dark surfaces, responsive chat, focus and reduced motion. The web build and 25 interface tests passed. Physical scaling checks remain.
@@ -14,9 +18,11 @@ Added keyboard module search, safe empty results, focus handling, responsive nav
 
 Linked approvals, visible devices, schedules, activity, folder differences, engine health and CPU trend. The core reacts to session activity. Media requires explicit activation. All 28 targeted interface tests passed. Hardware permissions remain unverified.
 
-### Milestone 2
+### Milestone 6
 
-Branded the boot screen, About links, installed description and CLI surfaces. Kept package names, keyring service, upstream analytics disclosure and legacy schemes compatible. CLI tests passed 852 cases with one skip. The desktop web build passed. Physical install review is pending.
+Added per-request model or configured agent routing, message-body search and stream cancellation across route changes. The backend retains automatic selection by default and rejects unavailable agent requests. All 81 route tests and 191 frontend tests passed. Desktop web build succeeded. Live inference remains unverified.
+
+### Previous builds
 
 The desktop revision 344be199 passed macOS ARM64 and Windows x64 packaging. See [verification and downloads](TESTING.md#current-development-packages) for build evidence and physical acceptance gaps.
 

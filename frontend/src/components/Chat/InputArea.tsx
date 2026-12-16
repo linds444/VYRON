@@ -1,3 +1,4 @@
+import { chatSession, bindStream, stopStreaming, type AgentMode } from "../../center/chatSession";
 import { retryContext } from "../../center/retry";
 import { useDraft } from '../../center/drafts';
 import {useTtsStore as voicePlayback} from "../../lib/tts"
@@ -86,9 +87,8 @@ function useResearchCorpusSync(enabled: boolean): {
 export function InputArea() {
   const attachment = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
+  const mode = chatSession(s => s.mode);
+  const server = useAppStore(s => s.serverInfo);
   const activeId = useAppStore((s) => s.activeId);
   const [input,setInput] = useDraft(activeId);
   const selectedModel = useAppStore((s) => s.selectedModel);
@@ -115,22 +115,6 @@ export function InputArea() {
     startRecording,
     stopRecording,
   } = useSpeech();
-
-  // Abort in-flight stream when the user switches models mid-generation.
-  // This prevents errors from trying to continue a stream with a stale model.
-  const prevModelRef = useRef(selectedModel);
-  useEffect(() => {
-    if (prevModelRef.current !== selectedModel && streamState.isStreaming) {
-      abortRef.current?.abort();
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
-      resetStream();
-      abortRef.current = null;
-    }
-    prevModelRef.current = selectedModel;
-  }, [selectedModel, streamState.isStreaming, resetStream]);
 
   const micDisabled = !speechEnabled || !speechAvailable || streamState.isStreaming;
   const micReason: 'not-enabled' | 'no-backend' | 'streaming' | undefined =
@@ -159,7 +143,7 @@ export function InputArea() {
       voicePlayback.getState().stop();
       await startRecording();
     }
-  }, [speechState, startRecording, stopRecording]);
+  }, [speechState, startRecording, stopRecording, setInput]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -168,16 +152,11 @@ export function InputArea() {
     el.style.height = Math.min(el.scrollHeight, 200) + 'px';
   }, [input]);
 
-  const stopStreaming = useCallback(() => {
-    abortRef.current?.abort();
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-    resetStream();
-  }, [resetStream]);
-
   const sendMessage = useCallback(async (retry = false) => {
+    if (!deepResearch && mode !== 'auto' && (server?.streaming_agent === undefined || (mode === 'configured' && !server.streaming_agent))) {
+      toast.error("Agent selection is unavailable. Check the server or choose Automatic.");
+      return;
+    }
     const previous = retry ? retryContext(useAppStore.getState().messages) : undefined;
     if (retry && (!previous || deepResearch || input || modelLoading)) return;
     const content = previous ? previous[previous.length - 1].content : input.trim();
@@ -224,12 +203,10 @@ export function InputArea() {
     const timer = setInterval(() => {
       setStreamState({ elapsedMs: Date.now() - startTime });
     }, 100);
-    timerRef.current = timer;
+
 
     const controller = new AbortController();
-    abortRef.current = controller;
-    const emergencyStop = () => controller.abort();
-    window.addEventListener("vyron-stop", emergencyStop);
+    const releaseStream = bindStream(controller, selectedModel);
 
     let accumulatedContent = '';
     let usage: TokenUsage | undefined;
@@ -388,7 +365,7 @@ export function InputArea() {
         }
       } else {
       for await (const sseEvent of streamChat(
-        { model: selectedModel, messages: apiMessages, stream: true, temperature, max_tokens: maxTokens },
+        { model: selectedModel, messages: apiMessages, stream: true, temperature, max_tokens: maxTokens, ...(mode === "auto" ? {} : { agent_mode: mode }) },
         controller.signal,
       )) {
         const eventName = sseEvent.event;
@@ -483,7 +460,8 @@ export function InputArea() {
       // numbers don't get stuck on the last sample.
       useAppStore.getState().setLiveEnergy(null);
     } finally {
-      window.removeEventListener("vyron-stop", emergencyStop);
+      releaseStream();
+      clearInterval(timer);
       if (!accumulatedContent) {
         accumulatedContent = 'No response was generated. Please try again.';
       }
@@ -521,16 +499,12 @@ export function InputArea() {
         researchTraces.length > 0 ? researchTraces : undefined,
         researchSourcesByRef.size > 0 ? flushSources() : undefined,
       );
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
       resetStream();
       useAppStore.getState().addLogEntry({
         timestamp: Date.now(), level: 'info', category: 'chat',
         message: `Response: ${accumulatedContent.length} chars`,
       });
-      abortRef.current = null;
+
 
       // Research path updates session counters optimistically from the
       // `done` event's usage payload — re-fetching here would overwrite
@@ -544,6 +518,8 @@ export function InputArea() {
     }
   }, [
     input,
+    mode,
+    server,
     setInput,
     modelLoading,
     activeId,
@@ -602,6 +578,15 @@ export function InputArea() {
             <Search size={12} />
             Deep Research
           </button>
+          {!deepResearch && (server?.streaming_agent !== undefined || mode !== "auto") && (
+            <select aria-label="Chat routing for this session" value={mode} disabled={streamState.isStreaming}
+              onChange={e => chatSession.setState({ mode: e.target.value as AgentMode })}
+              className="rounded-md px-2 py-1 text-xs max-w-48" style={{background:"var(--color-bg-secondary)",color:"var(--color-text)"}}>
+              <option value="auto">Automatic</option>
+              <option value="direct" disabled={server?.streaming_agent === undefined}>Model only</option>
+              <option value="configured" disabled={!server?.streaming_agent}>{server?.streaming_agent ? "Agent · " + (server.agent || "Configured") : "Agent unavailable"}</option>
+            </select>
+          )}
           <input hidden ref={attachment} type="file" accept=".txt,.md,.json,.csv"
             onChange={e => { void insertText(e.target.files?.[0]); e.target.value = ''; }} />
           <button type="button" className="inline-flex items-center gap-1 text-xs"
