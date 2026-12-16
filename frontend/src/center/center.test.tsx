@@ -242,3 +242,41 @@ it("enforces action blocks across a multi-step request", async () => {
   expect(invoke).not.toHaveBeenCalled();
   expect(operation.getState().audit[0]).toContain("Blocked by session policy");
 });
+
+it("keeps camera and display selection separate in the chat dialog", async () => {
+  const { CaptureDialog } = await import("./CaptureDialog");
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: { value: vi.fn(), configurable: true },
+    close: { value: vi.fn(), configurable: true },
+  });
+  const close = vi.fn();
+  await act(async () =>
+    root.render(
+      <MemoryRouter>
+        <CaptureDialog source="screen" close={close} />
+      </MemoryRouter>,
+    ),
+  );
+  expect(document.body.textContent).toContain("Share screen or window");
+  expect(document.body.textContent).not.toContain("Start camera");
+  expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+  await click("Close and discard");
+  expect(close).toHaveBeenCalledOnce();
+});
+
+it("retains unsent text across module changes without mixing conversations", async () => {
+  const { changeDraft, useDraft } = await import("./drafts");
+  function View({ id }: { id: string }) {
+    const [text] = useDraft(id);
+    return <p>{text}</p>;
+  }
+  changeDraft("first", "Pending");
+  await act(async () => root.render(<View id="second" />));
+  expect(document.body.textContent).toBe("");
+  await act(async () => root.render(null));
+  changeDraft("first", (old) => old + " transcript");
+  await act(async () => root.render(<View id="first" />));
+  expect(document.body.textContent).toBe("Pending transcript");
+  act(() => changeDraft("first", ""));
+  expect(document.body.textContent).toBe("");
+});

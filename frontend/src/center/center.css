@@ -484,3 +484,14 @@ html.dark {
 .center select {
   max-width: 100%;
 }
+dialog.center.capture {
+  margin: auto;
+  width: min(760px, 94vw);
+  max-height: 90vh;
+  color: #e5eef5;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+dialog.capture::backdrop {
+  background: rgb(3 8 14 / 78%);
+}

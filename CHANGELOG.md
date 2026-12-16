@@ -493,3 +493,7 @@ Added loopback Ollama inventory, active and maximum context, VRAM, quantization 
 ### Session restrictions
 
 Added per-action blocks checked by Rust and the webview until desktop restart. Linux policy tests and all 178 frontend tests passed. Restrictions apply to the Live Operator only.
+
+### In-chat capture
+
+Added a modal for screen and camera context, optional local dictation of a question and explicit transfer of the answer into the existing chat draft. The desktop web build, 178 tests and then 19 targeted tests including two new regressions passed. Browser media access and recognition remain device dependent.

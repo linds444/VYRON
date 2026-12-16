@@ -1,3 +1,4 @@
+import { CaptureDialog } from "../../center/CaptureDialog";
 import { useRef, useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 import { MessageBubble } from './MessageBubble';
@@ -23,6 +24,8 @@ export function ChatArea() {
   const systemPanelOpen = useAppStore((s) => s.systemPanelOpen);
   const toggleSystemPanel = useAppStore((s) => s.toggleSystemPanel);
   const navigate = useNavigate();
+  const [capture, setCapture] = useState<"camera"|"screen"|null>(null);
+  useEffect(() => setCapture(null), [activeId]);
   const listRef = useRef<HTMLDivElement>(null);
   const shouldAutoScroll = useRef(true);
   const wasStreaming = useRef(false);
@@ -135,8 +138,8 @@ export function ChatArea() {
   return (
     <div className="flex flex-col h-full">
       <div className="flex gap-4 items-center px-4 py-2 flex-wrap text-xs" style={{color:'var(--color-accent)'}}>
-        <button onClick={()=>navigate('/vision')}>Camera</button>
-        <button onClick={()=>navigate('/vision?screen')}>Screen</button>
+        <button onClick={()=>setCapture("camera")}>Camera</button>
+        <button onClick={()=>setCapture("screen")}>Screen</button>
         <button onClick={()=>navigate('/operator')}>Live Operator</button>
         {messages.length>0 && <button onClick={()=>{
           const a=document.createElement('a');
@@ -144,6 +147,7 @@ export function ChatArea() {
           a.download='VYRON-chat.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
         }}>Export text</button>}
       </div>
+      {capture && <CaptureDialog source={capture} close={() => setCapture(null)} />}
       {/* Toggle bar */}
       <div className="flex items-center justify-end px-3 py-1.5 shrink-0">
         <button

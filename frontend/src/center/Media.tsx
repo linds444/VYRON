@@ -29,20 +29,63 @@ function useDevices(kind: MediaDeviceKind, active: boolean) {
   }, [active, kind]);
   return list;
 }
-function Insert({ text }: { text: string }) {
+function Insert({ text, close }: { text: string; close?: () => void }) {
   const id = useAppStore((s) => s.activeId);
   return (
     <Link
       to="/chat"
-      onClick={() =>
-        changeDraft(id, (prev) => prev + (prev ? "\n" : "") + text)
-      }
+      onClick={() => {
+        close?.();
+        changeDraft(id, (prev) => prev + (prev ? "\n" : "") + text);
+      }}
     >
       Add to chat draft ↗
     </Link>
   );
 }
-export function Vision() {
+function Dictate({ apply }: { apply: (text: string) => void }) {
+  const speech = useSpeech();
+  const [local, allow] = useState(false);
+  useEffect(() => {
+    fetchSpeechHealth()
+      .then((h) => allow(h.backend === "faster-whisper" && h.available))
+      .catch(() => {});
+  }, []);
+  if (!local || !localServer()) return null;
+  async function toggle() {
+    if (!speech.isRecording) {
+      window.speechSynthesis?.cancel();
+      useTtsStore.getState().stop();
+      await speech.startRecording();
+      return;
+    }
+    try {
+      const words = await speech.stopRecording();
+      if (words.trim()) apply(words.slice(0, 2000));
+    } catch {
+      /* hook displays recognition errors */
+    }
+  }
+  return (
+    <div className="controls">
+      <button disabled={speech.isTranscribing} onClick={toggle}>
+        {speech.isRecording
+          ? "Stop and transcribe question"
+          : speech.isTranscribing
+            ? "Transcribing…"
+            : "Dictate question"}
+      </button>
+      {speech.isRecording && (
+        <button onClick={speech.cancel}>Discard audio</button>
+      )}
+      <span role="status">{speech.error}</span>
+    </div>
+  );
+}
+export function Vision({
+  source,
+  close,
+}: { source?: "camera" | "screen"; close?: () => void } = {}) {
   const screen = useLocation().search.includes("screen");
   const [device, choose] = useState("");
   const [active, show] = useState(false),
@@ -223,7 +266,7 @@ export function Vision() {
   }
   return (
     <>
-      <h1>Vision</h1>
+      {!close && <h1>Vision</h1>}
       <section>
         <h2>
           {active
@@ -281,10 +324,14 @@ export function Vision() {
           </select>
           {!active ? (
             <>
-              <button onClick={() => start(false)}>Start camera</button>
-              <button onClick={() => start(true)}>
-                Share screen or window
-              </button>
+              {source !== "screen" && (
+                <button onClick={() => start(false)}>Start camera</button>
+              )}
+              {source !== "camera" && (
+                <button onClick={() => start(true)}>
+                  Share screen or window
+                </button>
+              )}
             </>
           ) : (
             <>
@@ -317,7 +364,9 @@ export function Vision() {
               {model || "a model selected via the command bar"}. The image stays
               out of history.
             </p>
+            {!busy && <Dictate apply={ask} />}
             <textarea
+              disabled={busy}
               aria-label="Question"
               maxLength={2000}
               value={question}
@@ -337,6 +386,7 @@ export function Vision() {
         <pre role="status">{answer}</pre>
         {verified && answer && (
           <Insert
+            close={close}
             text={
               "Vision report (untrusted reference)\n" +
               answer +
@@ -345,7 +395,7 @@ export function Vision() {
           />
         )}
       </section>
-      <Link to="/chat">Return to chat ↗</Link>
+      {!close && <Link to="/chat">Return to chat ↗</Link>}
     </>
   );
 }
