@@ -57,7 +57,8 @@ export function Vision() {
     video = useRef<HTMLVideoElement>(null),
     epoch = useRef(0),
     request = useRef<AbortController | null>(null);
-  const model = useAppStore((s) => s.selectedModel);
+  const selected = useAppStore((s) => s.selectedModel);
+  const model = localStorage.getItem("vyron.vision.model") || selected;
   const [sharing, share] = useState(false);
   const { assisted, paused, pending } = operation();
   async function observeLaunch() {

@@ -485,3 +485,7 @@ Updated semver to 6.3.2 without audit exceptions. Corrected contradictory assist
 ### Local project inspection
 
 Added folder comparisons, a persistent hashed manifest, dashboard count and opt-in Ruff review of up to 25 Python files. The desktop web build and 177 frontend tests passed. No background watcher or path recovery from hashes.
+
+### AI Core inventory
+
+Added loopback Ollama inventory, active and maximum context, VRAM, quantization and a separate vision selection. Five router tests and 177 frontend tests passed. Provider responses were simulated for inventory testing.
