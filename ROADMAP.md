@@ -5,9 +5,9 @@ Development preview. A successful package build establishes compilation and bund
 | Milestone | Implemented | Remaining |
 | --- | --- | --- |
 | 1. Baseline | Repository map, baseline tests, local launch attempts and branch | Inventory the user's Mac and benchmark on target hardware |
-| 2. Identity | VYRON bundle, com.vyron.desktop, PNG/ICNS/ICO, tray, PWA, onboarding, prompts, release assets | Physical install review, key rotation, migration of previous webview history and review of upstream installer scripts |
+| 2. Identity | VYRON bundle, com.vyron.desktop, PNG/ICNS/ICO, tray, PWA, onboarding, prompts, release assets | Physical install review, key rotation, real profile migration checks |
 | 3. Interface | Dark responsive shell, fonts, SVG core, focus and reduced-motion styles, existing UI components | Full DPI, keyboard, light theme and contrast audit |
-| 4. Navigation | Fourteen destinations, searchable commands, collapse, desktop shortcut | In-app global binding editor and conflict reporting |
+| 4. Navigation | Fourteen destinations, searchable commands, collapse, desktop shortcut editor and conflict reporting | Verify system conflicts on both platforms |
 | 5. Dashboard | Engine/API status, conversations, scheduled and running agents, approvals bell, CPU/RAM/disk/network, optional NVIDIA utilization | Native hardware coverage, persistent device and security summaries, more core states |
 | 6. Chat | Existing renderer, history, agent tools, streams, voice, text import, timeline, export, retry draft, links to operator and capture | Inline image context, retry without re-submitting a draft and draft persistence across modules |
 | 7. Live Operator | Fixed app launches, window listing, Calculator accessibility inspection, session pause and stop, before/after screen sampling | Verify OS behavior and permissions, focus/move/resize, semantic actions, verified visual targeting, human override, floating native status and bounded plans |
@@ -17,7 +17,7 @@ Development preview. A successful package build establishes compilation and bund
 | 11. Security | Passive process and socket snapshots, native firewall/encryption check, SHA-256, session baseline, tool detection, Python Ruff checks and JSON export | Persistent alerts, project scans, dependency/CVE correlation, signatures, opt-in threat feeds and agent-wide risk review |
 | 12. AI Core | Provider catalogue, selection and loading, recommendations, RAM heuristic and existing performance views | Model-specific VRAM/context reporting, routing across specialists and physical accelerator validation |
 | 13. Safety | Native allowlist with per-operation confirmation, local checks, emergency stop, OS keyring, no automatic visual dispatch | Unified enforcement for inherited tools, durable redacted audits, undo, interruption recovery, configurable grants and elevated modes |
-| 14. Performance | Lazy routes, bounded polling, cached OS metrics, reduced motion, tray and macOS overlay | Idle measurements on target hardware, persisted window placement, cross-monitor validation |
+| 14. Performance | Lazy routes, bounded polling, cached OS metrics, reduced motion, tray, saved window bounds and macOS overlay | Idle measurements on target hardware, cross-monitor validation |
 | 15. Packaging | Tauri macOS app and Windows NSIS CI, existing release matrix, Linux tests | Signing, notarization, end-to-end installation and physical device checks |
 
 ## Next priorities

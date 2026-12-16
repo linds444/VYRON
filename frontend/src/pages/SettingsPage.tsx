@@ -1,3 +1,4 @@
+import { DesktopPreferences, mergeHistory } from '../center/Preferences';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Palette,
@@ -414,11 +415,12 @@ export function SettingsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `openjarvis-export-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `vyron-export-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
+  const [importMessage, setImportMessage] = useState('');
   const handleImport = () => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -426,16 +428,25 @@ export function SettingsPage() {
     input.onchange = (e) => {
       const file = (e.target as HTMLInputElement).files?.[0];
       if (!file) return;
+      if (file.size > 32 * 1024 * 1024) {
+        setImportMessage('Choose an export smaller than 32 MiB.');
+        return;
+      }
       const reader = new FileReader();
-      reader.onload = (ev) => {
+      reader.onerror = () => setImportMessage('Could not read that export.');
+      reader.onload = () => {
         try {
-          const data = JSON.parse(ev.target?.result as string);
-          if (data.version === 1) {
-            localStorage.setItem('openjarvis-conversations', JSON.stringify(data));
+          const current = JSON.parse(localStorage.getItem('openjarvis-conversations') ||
+            '{"version":1,"conversations":{},"activeId":null}');
+          const {count, store} = mergeHistory(current, JSON.parse(String(reader.result)));
+          if (count) {
+            localStorage.setItem('openjarvis-conversations', JSON.stringify(store));
             useAppStore.getState().loadConversations();
-            showSaved();
           }
-        } catch {}
+          setImportMessage(`Imported ${count} new conversations. Existing chats kept.`);
+        } catch {
+          setImportMessage('Import failed. Check the export format and available storage.');
+        }
       };
       reader.readAsText(file);
     };
@@ -480,6 +491,7 @@ export function SettingsPage() {
         <div className="flex flex-col gap-4">
           {/* Appearance */}
           <Section title="Appearance">
+            <DesktopPreferences />
             <SettingRow label="Theme" description="Choose how VYRON looks">
               <div className="flex gap-1 p-0.5 rounded-lg" style={{ background: 'var(--color-bg-secondary)' }}>
                 {themeOptions.map((opt) => {
@@ -903,6 +915,7 @@ export function SettingsPage() {
 
           {/* Data */}
           <Section title="Data">
+            <p role="status" className="text-xs">{importMessage || "Import a trusted VYRON or OpenJarvis JSON export. Duplicate IDs are skipped."}</p>
             <SettingRow label="Conversations" description={`${conversations.length} stored locally`}>
               <div className="flex gap-2">
                 <button

@@ -465,3 +465,7 @@ existing 30+ benchmark suite.
 - **LearningOrchestrator skill trigger** — `_maybe_optimize_skills` runs BEFORE the SFT-data short-circuit (skills are tagged via trace metadata, not mined as SFT pairs).
 - **PinchBenchScorer constructor** — `SkillBenchmarkRunner` constructs `PinchBenchScorer(judge_backend, model)` instead of no-args.
 - **EvalRunner results access** — reads per-task data from `eval_runner.results` property, not nonexistent `summary.results`.
+
+### Desktop preferences and installation
+
+Added activation key selection, emergency availability, window restore, history merge and fork installer defaults. All 67 deployment tests and 14 targeted UI tests passed on Linux. The desktop web build passed. Native install and OS shortcut behavior still need platform checks.

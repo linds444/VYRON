@@ -1,4 +1,4 @@
-# OpenJarvis on native Windows
+# VYRON on native Windows
 
 Phase-1 of the native-Windows-support RFC (#298). Mirrors the Linux
 (`deploy/systemd/`) and macOS (`deploy/launchd/`) deployments — but for
@@ -9,7 +9,7 @@ PowerShell, without WSL2 or Docker.
 In an elevated-or-regular PowerShell:
 
 ```powershell
-irm https://open-jarvis.github.io/OpenJarvis/install.ps1 | iex
+irm https://raw.githubusercontent.com/linds444/VYRON/vyron/phase-1/deploy/windows/install.ps1 | iex
 ```
 
 What it does:
@@ -18,7 +18,7 @@ What it does:
 2. Checks Python 3.11 – 3.13 (3.14 has no numpy wheels yet — see #432).
 3. Checks `git` on PATH.
 4. Installs `uv` (https://astral.sh/uv) if absent.
-5. Clones the OpenJarvis repository to `%LOCALAPPDATA%\OpenJarvis`
+5. Clones the VYRON repository to `%LOCALAPPDATA%\VYRON`
    (override with `$env:OPENJARVIS_HOME`).
 6. Runs `uv sync --extra desktop --group desktop-native` so the FastAPI server,
    speech backend, and native extension are importable.
@@ -39,7 +39,7 @@ absent:
 
 ```powershell
 $env:OPENJARVIS_SKIP_SERVICE = '1'
-irm https://open-jarvis.github.io/OpenJarvis/install.ps1 | iex
+irm https://raw.githubusercontent.com/linds444/VYRON/vyron/phase-1/deploy/windows/install.ps1 | iex
 ```
 
 The available env vars: `OPENJARVIS_SKIP_SERVICE`, `OPENJARVIS_SERVICE`,
@@ -52,7 +52,7 @@ If you skipped the prompt during install, you can register / inspect /
 remove the task with `jarvis-service.ps1`:
 
 ```powershell
-$srv = "$env:LOCALAPPDATA\OpenJarvis\src\deploy\windows\jarvis-service.ps1"
+$srv = "$env:LOCALAPPDATA\VYRON\src\deploy\windows\jarvis-service.ps1"
 
 # install (idempotent — replaces existing)
 powershell -ExecutionPolicy Bypass -File $srv install
@@ -103,7 +103,7 @@ powershell -ExecutionPolicy Bypass -File $srv install -ListenHost 0.0.0.0
 To pull the latest:
 
 ```powershell
-cd "$env:LOCALAPPDATA\OpenJarvis\src"
+cd "$env:LOCALAPPDATA\VYRON\src"
 git pull --ff-only
 uv sync --extra desktop --group desktop-native
 ```
@@ -111,15 +111,15 @@ uv sync --extra desktop --group desktop-native
 Or re-run the installer with `-Force`:
 
 ```powershell
-irm https://open-jarvis.github.io/OpenJarvis/install.ps1 | iex
+irm https://raw.githubusercontent.com/linds444/VYRON/vyron/phase-1/deploy/windows/install.ps1 | iex
 # (then re-run with the file directly, passing -Force)
 ```
 
 ## Uninstall
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\OpenJarvis\src\deploy\windows\jarvis-service.ps1" uninstall
-Remove-Item -Recurse -Force "$env:LOCALAPPDATA\OpenJarvis"
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\VYRON\src\deploy\windows\jarvis-service.ps1" uninstall
+Remove-Item -Recurse -Force "$env:LOCALAPPDATA\VYRON"
 ```
 
 Uninstalling does NOT remove `uv` (it's a separate tool — you may have

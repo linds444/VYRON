@@ -1,3 +1,4 @@
+mod preferences;
 mod actions;
 mod operator;
 use std::sync::Arc;
@@ -395,7 +396,7 @@ fn project_root_near_executable(exe: &std::path::Path) -> Option<std::path::Path
 }
 
 // ---------------------------------------------------------------------------
-// BackendManager — owns the Ollama + Jarvis server child processes
+// BackendManager — owns the Ollama + VYRON server child processes
 // ---------------------------------------------------------------------------
 
 struct ChildHandle {
@@ -1518,7 +1519,7 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
     // failed — Windows path issues, network problems, lockfile conflicts —
     // the user saw no error, the boot continued, `uv run jarvis serve`
     // then ran in an under-provisioned venv, and the user waited the full
-    // 600s health-check window before getting "Jarvis server did not
+    // 600s health-check window before getting "VYRON server did not
     // become healthy in time" with no actionable detail (issue #331).
     //
     // Now: capture stderr, check the exit status, surface a useful error
@@ -1661,7 +1662,7 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
         JarvisStartResult::ServiceUnavailable(body) => {
             let mut s = status.lock().await;
             s.error = Some(format!(
-                "Jarvis server is running but the inference engine is not available \
+                "VYRON server is running but the inference engine is not available \
                  (HTTP 503). This usually means the configured model couldn't be loaded.\n\n\
                  Check the server logs, or run 'uv run jarvis serve --port {}{}' \
                  from {} to see the engine error.\n\n\
@@ -1689,7 +1690,7 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
             let mut s = status.lock().await;
             s.error = Some(if stderr.is_empty() {
                 format!(
-                    "Jarvis server exited (code {}) before becoming ready.\n\n\
+                    "VYRON server exited (code {}) before becoming ready.\n\n\
                      No stderr output. Check that:\n\
                      1. uv is installed ({})\n\
                      2. The VYRON repo is at {}\n\
@@ -1700,7 +1701,7 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
                 )
             } else {
                 format!(
-                    "Jarvis server exited (code {}) before becoming ready.\n\nStderr:\n{}",
+                    "VYRON server exited (code {}) before becoming ready.\n\nStderr:\n{}",
                     code_str, stderr,
                 )
             });
@@ -1711,7 +1712,7 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
             let mut s = status.lock().await;
             s.error = Some(if stderr.is_empty() {
                 format!(
-                    "Jarvis server did not become ready within 10 minutes. Check that:\n\
+                    "VYRON server did not become ready within 10 minutes. Check that:\n\
                      1. uv is installed ({})\n\
                      2. The VYRON repo is at {}\n\
                      3. Run 'uv sync' in that directory",
@@ -1720,7 +1721,7 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
                 )
             } else {
                 format!(
-                    "Jarvis server did not become ready within 10 minutes.\n\nStderr:\n{}",
+                    "VYRON server did not become ready within 10 minutes.\n\nStderr:\n{}",
                     stderr,
                 )
             });
@@ -3400,15 +3401,13 @@ pub fn run() {
         .setup(move |app| {
             // System tray
             let show = MenuItemBuilder::with_id("show", "Show / Hide").build(app)?;
-            let health = MenuItemBuilder::with_id("health", "Health: starting...")
-                .enabled(false)
-                .build(app)?;
+            let stop = MenuItemBuilder::with_id("stop", "Stop VYRON operations").build(app)?;
             let quit = MenuItemBuilder::with_id("quit", "Quit VYRON").build(app)?;
 
             let menu = MenuBuilder::new(app)
                 .item(&show)
                 .separator()
-                .item(&health)
+                .item(&stop)
                 .separator()
                 .item(&quit)
                 .build()?;
@@ -3427,6 +3426,11 @@ pub fn run() {
                                 let _ = window.set_focus();
                             }
                         }
+                    }
+                    "stop" => {
+                        use tauri::Emitter;
+                        operator::stop_operator();
+                        let _ = app.emit("vyron-stop", ());
                     }
                     "quit" => {
                         app.exit(0);
@@ -3447,28 +3451,14 @@ pub fn run() {
                     Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState,
                 };
                 let stop = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Escape);
-                if let Err(error) = app.global_shortcut().on_shortcut(stop, |app, _, ev| {
+                let emergency = app.global_shortcut().on_shortcut(stop, |app, _, ev| {
                     if ev.state == ShortcutState::Pressed {
                         use tauri::Emitter;
                         operator::stop_operator();
                         let _ = app.emit("vyron-stop", ());
                     }
-                }) {
-                    eprintln!("Emergency shortcut unavailable: {error}");
-                }
-                let show = std::env::var("VYRON_SHOW_SHORTCUT")
-                    .unwrap_or_else(|_| "CommandOrControl+Shift+F9".into());
-                if let Err(error) = app.global_shortcut().on_shortcut(show.as_str(), |app, _, ev| {
-                    if ev.state == ShortcutState::Pressed {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.unminimize();
-                            let _ = window.set_focus();
-                        }
-                    }
-                }) {
-                    eprintln!("VYRON window shortcut unavailable: {error}");
-                }
+                }).is_ok();
+                preferences::restore(app.handle(), emergency);
                 #[cfg(target_os = "macos")]
                 let sc = Shortcut::new(Some(Modifiers::META | Modifiers::SHIFT), Code::Space);
                 #[cfg(target_os = "macos")]
@@ -3494,6 +3484,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            preferences::desktop_bindings,
             operator::run_operator,
             operator::stop_operator,
             get_setup_status,
@@ -3530,7 +3521,12 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building VYRON Desktop")
         .run(move |_app, event| {
+            if let tauri::RunEvent::WindowEvent { event:tauri::WindowEvent::CloseRequested{..},.. } = &event {
+                preferences::remember(_app);
+            }
             if let tauri::RunEvent::ExitRequested { .. } = event {
+                operator::stop_operator();
+                preferences::remember(_app);
                 let b = backend.clone();
                 tauri::async_runtime::spawn(async move {
                     b.lock().await.stop_all().await;
