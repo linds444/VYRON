@@ -24,6 +24,8 @@ pub fn plan(platform: &str, id: &str, assisted: bool) -> Result<Plan, &'static s
         }
         "editor.type.sample" => "Open a new unsaved TextEdit document and insert the fixed text VYRON test. Existing documents are not edited.",
         "editor.scroll.next" => "Scroll the single focused TextEdit window down. No document text is read or changed.",
+        "notepad.type.sample" => "Switch to and focus the single blank Untitled Notepad document within four seconds after approval. Insert the fixed text VYRON test without saving.",
+        "notepad.scroll.next" => "Switch to and focus the single Notepad document within four seconds after approval. Scroll down once without reading or changing document text.",
         "app.open.calculator" => "Launch Calculator and verify its process",
         "app.open.editor" => "Launch TextEdit or Notepad and verify its process",
         "app.open.clock" => "Launch the system Clock and check its process or window. No alarms are changed.",
@@ -187,6 +189,8 @@ if ($root.Current.ProcessId -ne $p.Id) {exit 1}
             }
             let script = match id {
                 "app.open.calculator" => r#"Start-Process "$env:SystemRoot\System32\calc.exe"; Start-Sleep -Milliseconds 900; Get-Process CalculatorApp,Calculator -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty ProcessName"#,
+                "notepad.type.sample" => concat!(include_str!("notepad_guard.ps1"), "\n", include_str!("notepad_type.ps1")),
+                "notepad.scroll.next" => concat!(include_str!("notepad_guard.ps1"), "\n", include_str!("notepad_scroll.ps1")),
                 "app.open.editor" => r#"Start-Process "$env:SystemRoot\System32\notepad.exe"; Start-Sleep -Milliseconds 900; Get-Process notepad | Select-Object -First 1 -ExpandProperty ProcessName"#,
                 "app.open.clock" => r#"$ErrorActionPreference='Stop'
 $family='Microsoft.WindowsAlarms_8wekyb3d8bbwe'
@@ -297,6 +301,24 @@ mod tests {
         }
         assert!(plan("macos", "editor.type.sample replacement", true).is_err());
         assert!(plan("macos", "editor.scroll.next; shell", true).is_err());
+    }
+    #[test]
+    fn gated_stock_windows_editor_actions_have_fixed_scripts() {
+        for id in ["notepad.type.sample", "notepad.scroll.next"] {
+            assert!(plan("windows", id, false).is_err());
+            assert!(plan("macos", id, true).is_err());
+            let p = plan("windows", id, true).unwrap();
+            assert_eq!(&p.args[..3], &["-NoProfile", "-NonInteractive", "-Command"]);
+            assert!(p.args[3].contains("Confirm-Editor"));
+            assert!(p.args[3].contains("GetForegroundWindow"));
+            assert!(!p.args[3].contains("SendKeys"));
+            assert!(plan("windows", &format!("{id}; cmd"), true).is_err());
+        }
+        let typing = plan("windows", "notepad.type.sample", true).unwrap();
+        let scrolling = plan("windows", "notepad.scroll.next", true).unwrap();
+        assert!(typing.args[3].contains("$v.Current.Value -ceq 'VYRON test'"));
+        assert!(scrolling.args[3].contains("$s.Current.VerticalScrollPercent -gt $before"));
+        assert!(!scrolling.args[3].contains("ValuePattern"));
     }
     #[test]
     fn unsupported() {

@@ -51,6 +51,18 @@ export const actions = {
     risk: "Changes desktop",
     description: "Requires a single TextEdit window with content that can scroll down. No document text is read or changed.",
   },
+  "notepad.type.sample": {
+    label: "Insert fixed sample in a blank Notepad document",
+    permission: "Accessibility",
+    risk: "Changes desktop",
+    description: "Use one stock Notepad window and a blank Untitled document. After approval, switch to it and focus the document within four seconds. Inserts VYRON test without saving.",
+  },
+  "notepad.scroll.next": {
+    label: "Scroll Notepad down",
+    permission: "Accessibility",
+    risk: "Changes desktop",
+    description: "After approval, switch to the single stock Notepad window and focus the document within four seconds. The document must support accessible scrolling. No document text is read or changed.",
+  },
   "app.open.calculator": {
     label: "Open Calculator",
     permission: "Application control",
@@ -84,7 +96,9 @@ export const actions = {
 } as const satisfies Record<string, Capability>;
 type Action = keyof typeof actions;
 function isAvailable(action: Action) {
-  return !action.startsWith("editor.") || (isTauri() && navigator.platform.startsWith("Mac"));
+  if (action.startsWith("editor.")) return isTauri() && navigator.platform.startsWith("Mac");
+  if (action.startsWith("notepad.")) return isTauri() && navigator.platform.startsWith("Win");
+  return true;
 }
 type Result = { output: string; elapsed_ms: number };
 const calculatorPlan = ["app.open.calculator", "accessibility.inspect"] as const;
@@ -380,8 +394,8 @@ export function Operator() {
           </button>
         </div>
         <OperatorPlan />
-        {isTauri() && !isAvailable("editor.type.sample") && (
-          <p>TextEdit sample insertion and scrolling are macOS-only.</p>
+        {isAvailable("notepad.type.sample") && (
+          <p>Notepad preview: unsupported accessibility controls fail without falling back to keyboard input.</p>
         )}
         {(Object.keys(actions) as Action[]).filter(isAvailable).map((k) => {
           const capability: Capability = actions[k];

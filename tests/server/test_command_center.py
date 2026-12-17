@@ -142,3 +142,52 @@ def test_local_inventory(monkeypatch):
     assert result["models"][0]["context"] == 256
     assert result["detail"]["maximum"] == 512
     assert calls == [{"model": "tiny:1"}]
+
+
+def test_vision_bounded_json_and_nonlocal_rejection(monkeypatch):
+    import httpx
+
+    async def fail_if_contacted(*args, **kwargs):
+        raise AssertionError("Malformed or off-origin request reached Ollama")
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", fail_if_contacted)
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(
+        app,
+        base_url="http://localhost",
+        client=("127.0.0.1", 5000),
+        headers={"x-vyron": "1", "content-type": "application/json"},
+    )
+    path = "/v1/center/vision"
+    assert client.post(path, content="{bad").status_code == 400
+    assert client.post(path, content="[]").status_code == 400
+    assert (
+        client.post(
+            path, content=iter([b"x" * 2_000_000, b"x" * 2_000_001])
+        ).status_code
+        == 413
+    )
+    assert (
+        client.post(
+            path, headers={"origin": "https://remote.example"}, json={}
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            path, headers={"content-type": "text/plain"}, content="{}"
+        ).status_code
+        == 415
+    )
+    for model, img, question in [
+        ("fake-cloud:latest", "/9j/", "Read this"),
+        ("local:latest", "not-jpeg", "Read this"),
+        ("local:latest", "/9j/", " \n\t "),
+    ]:
+        assert (
+            client.post(
+                path, json={"model": model, "frame": img, "question": question}
+            ).status_code
+            == 400
+        )

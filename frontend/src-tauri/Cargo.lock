@@ -2854,10 +2854,12 @@ version = "1.0.1"
 dependencies = [
  "dispatch",
  "keyring",
+ "libc",
  "objc",
  "reqwest",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",
@@ -2870,6 +2872,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tokio",
  "toml_edit",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

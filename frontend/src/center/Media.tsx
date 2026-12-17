@@ -46,11 +46,30 @@ function Insert({ text, close }: { text: string; close?: () => void }) {
     </Link>
   );
 }
+async function transcribeVisionQuestion(blob: Blob, signal: AbortSignal) {
+  if (!localServer() || !blob.size || blob.size > 8 * 1024 ** 2) {
+    throw Error("A loopback API and a short audio clip are required.");
+  }
+  const type = blob.type.split(";")[0];
+  const ext = type === "audio/mp4" ? "mp4" : type === "audio/ogg" ? "ogg" : "webm";
+  const body = new FormData();
+  body.append("file", blob, "question." + ext);
+  const response = await apiFetch("/v1/speech/transcribe?local_only=true", {
+    method: "POST",
+    redirect: "error",
+    body,
+    signal,
+  });
+  if (!response.ok) throw Error("Local transcription is unavailable.");
+  return response.json();
+}
+
 function Dictate({ apply }: { apply: (text: string) => void }) {
-  const speech = useSpeech();
+  const speech = useSpeech("", transcribeVisionQuestion, false);
   useSignal("listening", speech.isRecording);
   const [local, allow] = useState(false);
   useEffect(() => {
+    if (!localServer()) return;
     fetchSpeechHealth()
       .then((h) => allow(h.backend === "faster-whisper" && h.available))
       .catch(() => {});
@@ -109,6 +128,8 @@ export function Vision({
   useSignal("observing", active);
   useSignal("processing", busy);
   const [sharing, share] = useState(false);
+  const speaking = useRef<SpeechSynthesisUtterance | null>(null);
+  const [speechNotice, setSpeechNotice] = useState("");
   const [rollingConsent, setRollingConsent] = useState(false);
   const [rollingDeadline, setRollingDeadline] = useState<number | null>(null);
   const [starting, setStarting] = useState(false);
@@ -157,13 +178,22 @@ export function Vision({
     setRollingDeadline(null);
     setRollingConsent(false);
   }
-  function clear() {
-    stop();
+  function discardReview() {
     request.current?.abort();
+    request.current = null;
+    if (speaking.current) {
+      speaking.current = null;
+      window.speechSynthesis?.cancel();
+    }
+    setSpeechNotice("");
     snap("");
     accept(false);
     reply("");
     wait(false);
+  }
+  function clear() {
+    stop();
+    discardReview();
   }
   useEffect(() => {
     window.addEventListener("vyron-stop", clear);
@@ -223,10 +253,21 @@ export function Vision({
       );
     }
   }
-  function snapshot() {
-    const v = video.current!;
-    if (!v.videoWidth) return;
-    capture(v, v.videoWidth, v.videoHeight);
+  function snapshot(keepCapturing = false) {
+    const v = video.current;
+    if (document.hidden || (rollingDeadline !== null && performance.now() >= rollingDeadline)) {
+      clear();
+      return;
+    }
+    if (!v?.videoWidth || !v.videoHeight) return;
+    discardReview();
+    try {
+      capture(v, v.videoWidth, v.videoHeight);
+      if (!keepCapturing) stop();
+    } catch {
+      clear();
+      reply("No usable frame. Check the camera or screen share.");
+    }
   }
   function capture(source: CanvasImageSource, width: number, height: number) {
     const w = width / zoom,
@@ -235,9 +276,10 @@ export function Vision({
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(w * scale));
     canvas.height = Math.max(1, Math.round(h * scale));
-    canvas
-      .getContext("2d")!
-      .drawImage(
+    try {
+      const context = canvas.getContext("2d");
+      if (!context) throw Error();
+      context.drawImage(
         source,
         (width - w) / 2,
         (height - h) / 2,
@@ -248,8 +290,13 @@ export function Vision({
         canvas.width,
         canvas.height,
       );
-    snap(canvas.toDataURL("image/jpeg", 0.82));
-    stop();
+      const snapshot = canvas.toDataURL("image/jpeg", 0.82);
+      if (!snapshot.startsWith("data:image/jpeg;base64,")) throw Error();
+      snap(snapshot);
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   }
   async function photo(file?: File) {
     if (!file) return;
@@ -274,9 +321,19 @@ export function Vision({
     }
   }
   async function analyze() {
+    if (!frame || request.current || !question.trim() || !model || document.hidden) return;
+    if (rollingDeadline !== null && performance.now() >= rollingDeadline) {
+      clear();
+      return;
+    }
     const controller = new AbortController();
     request.current = controller;
     accept(false);
+    setSpeechNotice("");
+    if (speaking.current) {
+      speaking.current = null;
+      window.speechSynthesis?.cancel();
+    }
     wait(true);
     reply("");
     try {
@@ -289,16 +346,42 @@ export function Vision({
         body: JSON.stringify({ frame: frame.split(",")[1], model, question }),
       });
       const data = await response.json();
-      if (!controller.signal.aborted) {
-        accept(response.ok && !!data.answer);
-        reply(response.ok ? data.answer : data.detail || "Unable to analyze");
+      if (!controller.signal.aborted && request.current === controller) {
+        const valid = response.ok && typeof data.answer === "string" && !!data.answer.trim();
+        accept(valid);
+        reply(valid ? data.answer : typeof data.detail === "string" ? data.detail : "Unable to analyze");
       }
     } catch {
       if (!controller.signal.aborted)
         reply("Use a loopback API and an installed Ollama vision model.");
     } finally {
-      if (request.current === controller) wait(false);
+      if (request.current === controller) {
+        request.current = null;
+        wait(false);
+      }
     }
+  }
+  function readAnswer() {
+    if (!verified || !answer || document.hidden) return;
+    if (rollingDeadline !== null && performance.now() >= rollingDeadline) {
+      clear();
+      return;
+    }
+    const synth = window.speechSynthesis;
+    const voice = synth?.getVoices().find((candidate) => candidate.localService);
+    if (!synth || !voice || typeof SpeechSynthesisUtterance === "undefined") {
+      setSpeechNotice("No installed local voice is available.");
+      return;
+    }
+    setSpeechNotice("");
+    synth.cancel();
+    const utterance = new SpeechSynthesisUtterance(answer);
+    utterance.voice = voice;
+    speaking.current = utterance;
+    utterance.onend = utterance.onerror = () => {
+      if (speaking.current === utterance) speaking.current = null;
+    };
+    synth.speak(utterance);
   }
   return (
     <>
@@ -380,7 +463,10 @@ export function Vision({
           ) : (
             <>
               {active && rollingDeadline === null && (
-                <button onClick={snapshot}>Take snapshot and stop</button>
+                <button onClick={() => snapshot()}>Take snapshot and stop</button>
+              )}
+              {active && rollingDeadline !== null && (
+                <button disabled={busy} onClick={() => snapshot(true)}>Review current frame</button>
               )}
               <button onClick={clear}>{starting ? "Cancel capture request" : "Stop capture"}</button>
             </>
@@ -388,9 +474,10 @@ export function Vision({
         </div>
         {!active && !starting && (
           <p>
-            Local observation compares full-frame brightness samples, one second
-            apart. It uses no audio, model, uploads, recording, or computer
-            actions, and stops if this window becomes hidden.
+            Local observation only measures changes in brightness, one second
+            apart. It stops if this window becomes hidden. Use Review current
+            frame to preview a new image. Only Ask about snapshot sends that
+            image to the selected local model. No computer actions are taken.
           </p>
         )}
         {active && rollingDeadline !== null && (
@@ -435,20 +522,30 @@ export function Vision({
               >
                 {busy ? "Analyzing…" : "Ask about snapshot"}
               </button>
-              <button onClick={clear}>Discard</button>
+              <button onClick={active ? discardReview : clear}>Discard</button>
             </div>
           </>
         )}
         <pre role="status">{answer}</pre>
         {verified && answer && (
-          <Insert
-            close={close}
-            text={
-              "Vision report (untrusted reference)\n" +
-              answer +
-              "\nEnd of report"
-            }
-          />
+          <div className="controls">
+            <button onClick={readAnswer}>Read response aloud locally</button>
+            <button onClick={() => {
+              if (speaking.current) {
+                speaking.current = null;
+                window.speechSynthesis?.cancel();
+              }
+            }}>Stop speaking</button>
+            {speechNotice && <span role="status">{speechNotice}</span>}
+            <Insert
+              close={close}
+              text={
+                "Vision report (untrusted reference)\n" +
+                answer +
+                "\nEnd of report"
+              }
+            />
+          </div>
         )}
       </section>
       {!close && <Link to="/chat">Return to chat ↗</Link>}
@@ -613,7 +710,7 @@ export function Voice() {
         </div>
         <p>
           {speech.error ||
-            "Recording here requires local faster-whisper. Wake word and background listening are unavailable."}
+            "Recording requires local faster-whisper. Hands-free mode can listen for a wake phrase only during a session you explicitly start."}
         </p>
         <textarea
           aria-label="Transcript"

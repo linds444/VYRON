@@ -874,3 +874,18 @@ html.light .vx .center h2 a:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Keyboard users can bypass the module rail and toolbar on every route. */
+.vx .skip-content {
+  position: fixed;
+  z-index: 1000;
+  top: .75rem;
+  left: .75rem;
+  padding: .55rem .85rem;
+  border-radius: .45rem;
+  color: #07131f;
+  background: #ecf7ff;
+  transform: translateY(-200%);
+}
+.vx .skip-content:focus { transform: translateY(0); outline: 2px solid #68c5ff; outline-offset: 3px; }
+.vx #workspace-content:focus-visible { outline: 2px solid #68c5ff; outline-offset: -2px; }

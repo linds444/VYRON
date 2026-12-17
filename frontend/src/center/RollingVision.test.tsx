@@ -105,3 +105,76 @@ it("releases a track ended by the browser", async () => {
   expect(track.stop).toHaveBeenCalledOnce();
   expect(document.body.textContent).toContain("Capture off");
 });
+
+it("reviews a live frame without sending it; sends exactly the reviewed frame on approval", async () => {
+  localStorage.setItem("vyron.vision.model", "local-vision:latest");
+  try {
+    const request = vi.fn<typeof fetch>().mockImplementation(async (url) =>
+      new Response(JSON.stringify(String(url).includes("/vision") ? { answer: "Fixture description." } : { available: false })),
+    );
+    vi.stubGlobal("fetch", request);
+    // Keep the frame test independent of camera hardware and canvas support.
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => ({
+      drawImage: vi.fn(),
+    }) as unknown as CanvasRenderingContext2D);
+    let frame = "data:image/jpeg;base64,first";
+    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockImplementation(() => frame);
+    await authorize();
+    await click("Start camera");
+    const video = document.querySelector("video")!;
+    Object.defineProperties(video, { videoWidth: { value: 640 }, videoHeight: { value: 480 } });
+    await click("Review current frame");
+    expect(track.stop).not.toHaveBeenCalled();
+    expect(document.querySelector("img")?.src).toContain("first");
+    expect(request.mock.calls.filter(([url]) => String(url).includes("/vision"))).toHaveLength(0);
+    frame = "data:image/jpeg;base64,second";
+    await click("Review current frame");
+    await click("Ask about snapshot");
+    const asks = request.mock.calls.filter(([url]) => String(url).includes("/vision"));
+    expect(asks).toHaveLength(1);
+    expect(asks[0][1]?.redirect).toBe("error");
+    expect(JSON.parse(String(asks[0][1]?.body))).toMatchObject({
+      frame: "second", model: "local-vision:latest",
+    });
+    expect(document.body.textContent).toContain("Fixture description.");
+    await click("Discard");
+    expect(document.querySelector("img")).toBeNull();
+    expect(track.stop).not.toHaveBeenCalled();
+  } finally {
+    localStorage.removeItem("vyron.vision.model");
+  }
+});
+
+it("aborts an approved in-flight snapshot on emergency stop and suppresses late results", async () => {
+  localStorage.setItem("vyron.vision.model", "local-vision:latest");
+  try {
+    let answer!: (value: Response) => void;
+    let signal: AbortSignal | null | undefined;
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async (url, init) => {
+      if (!String(url).includes("/vision")) {
+        return new Response(JSON.stringify({ available: false }));
+      }
+      signal = init?.signal;
+      return new Promise((resolve) => { answer = resolve; });
+    }));
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => ({
+      drawImage: vi.fn(),
+    }) as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/jpeg;base64,frame");
+    await authorize();
+    await click("Share screen or window");
+    const video = document.querySelector("video")!;
+    Object.defineProperties(video, { videoWidth: { value: 640 }, videoHeight: { value: 480 } });
+    await click("Review current frame");
+    await click("Ask about snapshot");
+    expect(signal?.aborted).toBe(false);
+    await act(async () => window.dispatchEvent(new Event("vyron-stop")));
+    expect(signal?.aborted).toBe(true);
+    await act(async () => answer(new Response(JSON.stringify({ answer: "Late description." }))));
+    expect(track.stop).toHaveBeenCalledOnce();
+    expect(document.querySelector("img")).toBeNull();
+    expect(document.body.textContent).not.toContain("Late description.");
+  } finally {
+    localStorage.removeItem("vyron.vision.model");
+  }
+});

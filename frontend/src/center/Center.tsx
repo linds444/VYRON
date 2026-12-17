@@ -34,6 +34,7 @@ import {
   type ManagedAgent,
 } from "../lib/api";
 import { Core } from "./Core";
+import { pollWhileVisible } from "./visiblePolling";
 import { isEmbedOnlyModel } from "../lib/model-capabilities";
 
 interface Metrics {
@@ -78,72 +79,64 @@ export default function Center() {
     Number(localStorage.getItem("vx-rate")) || 5,
   );
   useEffect(() => {
-    let active = true,
-      timer: number;
     let nextProbe = 0;
-    async function probe() {
-      if (Date.now() < nextProbe) return;
-      nextProbe = Date.now() + 30000;
-      try {
-        const response = await apiFetch("/health", {
-          cache: "no-store",
-          signal: AbortSignal.timeout(8000),
-        });
-        const ok =
-          response.status === 503
+    return pollWhileVisible(async (signal) => {
+      const controller = new AbortController();
+      const abort = () => controller.abort();
+      const deadline = window.setTimeout(abort, 8000);
+      signal.addEventListener("abort", abort, { once: true });
+      const requestSignal = controller.signal;
+      async function probe() {
+        if (Date.now() < nextProbe) return;
+        nextProbe = Date.now() + 30000;
+        try {
+          const response = await apiFetch("/health", {
+            cache: "no-store",
+            signal: requestSignal,
+          });
+          const ok = response.status === 503
             ? false
             : response.ok && (await response.json()).status === "ok"
-              ? true
-              : undefined;
-        if (active) health(ok);
-      } catch {
-        if (active) health(undefined);
+              ? true : undefined;
+          if (!signal.aborted) health(ok);
+        } catch {
+          if (signal.aborted) nextProbe = 0;
+          else health(undefined);
+        }
       }
-    }
-    async function refresh() {
-      if (!document.hidden) {
-        await Promise.allSettled([
-          probe(),
-          apiFetch("/v1/center/metrics", { headers: { "X-Vyron": "1" } })
-            .then((r) => {
-              if (!r.ok) throw Error();
-              return r.json();
-            })
-            .then((d) => {
-              if (!active) return;
-              set(d);
-              stamp(new Date());
-              if (Number.isFinite(d.cpu))
-                record((old) => [...old.slice(-29), d.cpu]);
-            })
-            .catch(() => {
-              if (active) {
-                set(undefined);
-                record([]);
-                stamp(undefined);
-              }
-            }),
-          fetchServerInfo()
-            .then((i) => {
-              if (active) {
-                useAppStore.getState().setServerInfo(i);
-                connect(true);
-              }
-            })
-            .catch(() => active && connect(false)),
-          fetchManagedAgents()
-            .then((a) => active && setAgents(a))
-            .catch(() => active && setAgents(undefined)),
-        ]);
+      try { await Promise.allSettled([
+        probe(),
+        apiFetch("/v1/center/metrics", {
+          headers: { "X-Vyron": "1" },
+          signal: requestSignal,
+        }).then(async (response) => {
+          if (!response.ok) throw new Error();
+          const stats: Metrics = await response.json();
+          if (signal.aborted) return;
+          set(stats);
+          stamp(new Date());
+          if (Number.isFinite(stats.cpu)) record((old) => [...old.slice(-29), stats.cpu]);
+        }).catch(() => {
+          if (!signal.aborted) {
+            set(undefined);
+            record([]);
+            stamp(undefined);
+          }
+        }),
+        fetchServerInfo(requestSignal).then((info) => {
+          if (!signal.aborted) {
+            useAppStore.getState().setServerInfo(info);
+            connect(true);
+          }
+        }).catch(() => { if (!signal.aborted) connect(false); }),
+        fetchManagedAgents(requestSignal)
+          .then((agents) => { if (!signal.aborted) setAgents(agents); })
+          .catch(() => { if (!signal.aborted) setAgents(undefined); }),
+      ]); } finally {
+        clearTimeout(deadline);
+        signal.removeEventListener("abort", abort);
       }
-      if (active)
-        timer = window.setTimeout(refresh, Math.max(2, seconds) * 1000);
-    }
-    refresh();
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
+    }, Math.max(2, Number.isFinite(seconds) ? seconds : 5) * 1000);
   }, [seconds]);
   const scheduled = agents?.filter(
     (a) => a.config?.schedule_type && a.config.schedule_type !== "manual",

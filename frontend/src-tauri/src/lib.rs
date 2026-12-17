@@ -1,6 +1,8 @@
 mod preferences;
 mod actions;
 mod operator;
+mod integrity_watch;
+mod app_signature;
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
@@ -3382,6 +3384,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .manage(backend.clone())
+        .manage(integrity_watch::Registry::default())
         .manage(status.clone())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_shell::init())
@@ -3485,6 +3488,11 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             preferences::desktop_bindings,
+            integrity_watch::integrity_begin,
+            integrity_watch::integrity_check,
+            integrity_watch::integrity_stop,
+            app_signature::app_signature_supported,
+            app_signature::app_signature_check,
             operator::run_operator,
             operator::set_assisted,
             operator::operator_blocks,

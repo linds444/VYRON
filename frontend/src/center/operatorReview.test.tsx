@@ -52,10 +52,29 @@ it("does not render or dispatch TextEdit actions on Windows", async () => {
   vi.spyOn(navigator, "platform", "get").mockReturnValue("Win32");
   operation.setState({ assisted: true });
   await act(async () => root.render(<MemoryRouter><Operator /></MemoryRouter>));
-  expect(document.body.textContent).toContain("TextEdit sample insertion and scrolling are macOS-only.");
+  expect(document.body.textContent).toContain("Insert fixed sample in a blank Notepad document");
   expect(document.body.textContent).not.toContain("Scroll TextEdit down");
   await run("editor.scroll.next");
   expect(invoke).not.toHaveBeenCalledWith("run_operator", expect.anything());
+});
+
+it("requests independent native approval for each Windows editor action", async () => {
+  vi.spyOn(navigator, "platform", "get").mockReturnValue("Win32");
+  await act(async () => root.render(<MemoryRouter><Operator /></MemoryRouter>));
+  const calls = () => vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === "run_operator");
+  const type = [...document.querySelectorAll("button")].find((b) => b.textContent === "Insert fixed sample in a blank Notepad document")!;
+  const scroll = [...document.querySelectorAll("button")].find((b) => b.textContent === "Scroll Notepad down")!;
+  expect(type.disabled).toBe(true);
+  expect(scroll.disabled).toBe(true);
+  await act(() => type.click());
+  expect(calls()).toHaveLength(0);
+  act(() => operation.setState({ assisted: true }));
+  await act(async () => type.click());
+  await act(async () => scroll.click());
+  expect(calls()).toEqual([
+    ["run_operator", { action: "notepad.type.sample", assisted: true }],
+    ["run_operator", { action: "notepad.scroll.next", assisted: true }],
+  ]);
 });
 
 it("reports native approval and leaves manual takeover directly focusable", async () => {

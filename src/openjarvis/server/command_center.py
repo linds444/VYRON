@@ -1,4 +1,4 @@
-"""Loopback-only, read-only host metrics. No shell or action dispatch over HTTP."""
+"""Loopback host diagnostics and explicit installed-model memory controls."""
 
 import platform
 import time
@@ -9,6 +9,8 @@ from urllib.parse import urlsplit
 
 import psutil
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+
+from openjarvis.server.ollama_lifecycle import lifecycle
 
 _LOCAL = {"localhost", "127.0.0.1", "::1"}
 
@@ -27,6 +29,7 @@ def local(request: Request, response: Response):
 
 
 router = APIRouter(prefix="/v1/center", dependencies=[Depends(local)])
+router.post("/models/lifecycle")(lifecycle)
 _lock = Lock()
 _sample = None
 
@@ -80,18 +83,35 @@ def metrics():
 async def vision(request: Request):
     """Only explicitly selected, locally installed Ollama vision models."""
     import base64
+    import json
     import re
 
     import httpx
 
-    if int(request.headers.get("content-length", "0")) not in range(1, 4_000_001):
-        raise HTTPException(413, "Snapshot too large")
-    body = await request.json()
-    if not isinstance(body, dict):
-        raise HTTPException(400)
+    # Enforce the actual received size, including chunked transfers, not a
+    # caller-provided length. Frames never enter chat, tools or storage.
+    if (
+        request.headers.get("content-type", "").split(";")[0].strip().lower()
+        != "application/json"
+    ):
+        raise HTTPException(415, "Expected a JSON snapshot")
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > 4_000_000:
+            raise HTTPException(413, "Snapshot too large")
+        data.extend(chunk)
+    try:
+        body = json.loads(data)
+        if not isinstance(body, dict):
+            raise ValueError
+    except (ValueError, RecursionError):
+        raise HTTPException(400, "Invalid snapshot payload") from None
+    finally:
+        data.clear()
     model, question, frame = (body.get(key) for key in ("model", "question", "frame"))
     if (
         not all(isinstance(x, str) and x for x in (model, question, frame))
+        or not question.strip()
         or len(question) > 2000
         or not re.fullmatch(r"[a-zA-Z0-9._:/-]{1,150}", model)
         or "cloud" in model.lower()
@@ -104,14 +124,19 @@ async def vision(request: Request):
         raise HTTPException(400, "Expected a JPEG snapshot") from None
     try:
         async with httpx.AsyncClient(
-            base_url="http://127.0.0.1:11434", trust_env=False, timeout=90
+            base_url="http://127.0.0.1:11434",
+            trust_env=False,
+            follow_redirects=False,
+            timeout=90,
         ) as client:
             info = await client.post("/api/show", json={"model": model})
             meta = info.raise_for_status().json()
             if (
-                meta.get("remote_host")
+                not isinstance(meta, dict)
+                or meta.get("remote_host")
                 or meta.get("remote_model")
-                or "vision" not in meta.get("capabilities", [])
+                or not isinstance(meta.get("capabilities"), list)
+                or "vision" not in meta["capabilities"]
             ):
                 raise HTTPException(
                     422, "Requires a local Ollama model with vision support"
@@ -134,7 +159,10 @@ async def vision(request: Request):
                     ],
                 },
             )
-            return {"answer": reply.raise_for_status().json()["message"]["content"]}
+            answer = reply.raise_for_status().json()["message"]["content"]
+            if not isinstance(answer, str) or not answer.strip():
+                raise ValueError("Invalid vision response")
+            return {"answer": answer[:16_000]}
     except (httpx.HTTPError, ValueError, KeyError, TypeError):
         raise HTTPException(
             503, "Local Ollama vision unavailable for this model"

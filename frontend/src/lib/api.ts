@@ -299,8 +299,8 @@ export async function fetchSavings(): Promise<SavingsData> {
   return res.json();
 }
 
-export async function fetchServerInfo(): Promise<ServerInfo> {
-  const res = await apiFetch(`/v1/info`);
+export async function fetchServerInfo(signal?: AbortSignal): Promise<ServerInfo> {
+  const res = await apiFetch(`/v1/info`, { signal });
   if (!res.ok) throw new Error(`Failed to fetch server info: ${res.status}`);
   return res.json();
 }
@@ -566,8 +566,8 @@ export interface AgentMessage {
   tool_calls?: PersistedToolCall[] | null;
 }
 
-export async function fetchManagedAgents(): Promise<ManagedAgent[]> {
-  const res = await apiFetch(`/v1/managed-agents`);
+export async function fetchManagedAgents(signal?: AbortSignal): Promise<ManagedAgent[]> {
+  const res = await apiFetch(`/v1/managed-agents`, { signal });
   if (!res.ok) throw new Error(`Failed: ${res.status}`);
   const data = await res.json();
   return data.agents || [];

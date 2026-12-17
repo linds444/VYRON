@@ -8,7 +8,7 @@ import { modules } from "./Shell";
 import { useAppStore } from "../lib/store";
 
 it("offers every module once and opens a keyboard match even without models", async () => {
-  expect(new Set(modules.map(([p]) => p)).size).toBe(14);
+  expect(new Set(modules.map(([p]) => p)).size).toBe(15);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const root = createRoot(
     document.body.appendChild(document.createElement("div")),
@@ -51,6 +51,9 @@ it("offers every module once and opens a keyboard match even without models", as
     key("Enter");
     expect(document.querySelector("output")!.textContent).toBe("/memory");
     expect(useAppStore.getState().commandPaletteOpen).toBe(false);
+    type("code");
+    key("Enter");
+    expect(document.querySelector("output")!.textContent).toBe("/code");
   } finally {
     act(() => root.unmount());
     vi.unstubAllGlobals();

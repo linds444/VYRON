@@ -38,6 +38,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        // The optional TypeScript compiler is fetched from this app only when
+        // the user asks to compile; don't download it with the dashboard.
+        globIgnores: ['**/codeWorkspace.worker-*.js'],
         navigateFallbackDenylist: [/^\/v1\//, /^\/health/, /^\/dashboard/, /^\/api\//],
       },
     }),

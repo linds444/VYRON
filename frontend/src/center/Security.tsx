@@ -1,3 +1,4 @@
+import { AppSignature } from "./AppSignature";
 import { Integrity } from "./Integrity";
 import { IntegrityWatch } from "./IntegrityWatch";
 import { useRef, useState } from "react";
@@ -98,6 +99,7 @@ export function Security({ hardware }: { hardware: React.ReactNode }) {
       <h1>Cybersecurity</h1>
       <Integrity />
       <IntegrityWatch />
+      <AppSignature />
       <section>
         <h2>System Guardian</h2>
         {hardware}

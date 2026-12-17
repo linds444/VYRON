@@ -20,6 +20,7 @@ const GetStartedPage = lazy(async () => ({ default: (await import('./pages/GetSt
 const AgentsPage = lazy(async () => ({ default: (await import('./pages/AgentsPage')).AgentsPage }));
 const DataSourcesPage = lazy(async () => ({ default: (await import('./pages/DataSourcesPage')).DataSourcesPage }));
 const LogsPage = lazy(async () => ({ default: (await import('./pages/LogsPage')).LogsPage }));
+const CodeWorkspace = lazy(() => import('./components/CodeWorkspace'));
 const Center = lazy(() => import("./center/Center"));
 export default function App() {
   const [setupDone, setSetupDone] = useState(!isTauri());
@@ -196,6 +197,7 @@ export default function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route path="chat" element={<ChatPage />} />
+          <Route path="code" element={<CodeWorkspace />} />
           <Route path="memory" element={<SettingsPage memory />} />
           {["/", "core", "tasks", "devices", "operator", "security", "voice", "vision"].map(path => <Route key={path} path={path} element={<Suspense fallback={<p role="status">Loading…</p>}><Center /></Suspense>} />)}
           <Route path="dashboard" element={<DashboardPage />} />

@@ -1,9 +1,11 @@
+import { IntegrityWatchIndicator, IntegrityWatchProvider } from "./IntegrityWatch";
 import { OperatorStatus, stopNative } from "./Operator";
 import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import {
   LayoutDashboard,
   MessagesSquare,
+  Code2,
   MousePointer2,
   Cpu,
   AudioLines,
@@ -30,6 +32,7 @@ import "./center.css";
 export const modules = [
   ["", "Command Center", LayoutDashboard],
   ["chat", "Chat", MessagesSquare],
+  ["code", "Code", Code2],
   ["operator", "Live Operator", MousePointer2],
   ["core", "AI Core", Cpu],
   ["voice", "Voice", AudioLines],
@@ -58,6 +61,9 @@ function Clock() {
   return <time>{now.toLocaleTimeString("en-GB")}</time>;
 }
 export function Layout() {
+  return <IntegrityWatchProvider><LayoutContent /></IntegrityWatchProvider>;
+}
+function LayoutContent() {
   const { pathname } = useLocation(),
     navigate = useNavigate();
   const open = useAppStore((s) => s.sidebarOpen),
@@ -99,6 +105,10 @@ export function Layout() {
   }, []);
   return (
     <div className={"vx " + (open ? "expanded" : "collapsed")}>
+      <a className="skip-content" href="#workspace-content" onClick={(event) => {
+        event.preventDefault();
+        document.getElementById("workspace-content")?.focus();
+      }}>Skip to workspace</a>
       {open && (
         <button
           aria-label="Close navigation"
@@ -112,11 +122,11 @@ export function Layout() {
           VYRON
         </div>
         <nav id="modules" aria-label="Main navigation">
-          {modules.map(([path, name, Icon], i) => (
+          {modules.map(([path, name, Icon]) => (
             <div key={path}>
-              {[0, 7, 12].includes(i) && (
+              {["", "memory", "logs"].includes(path) && (
                 <small>
-                  {i === 0 ? "Workspace" : i === 7 ? "Management" : "System"}
+                  {path === "" ? "Workspace" : path === "memory" ? "Management" : "System"}
                 </small>
               )}
               <NavLink
@@ -197,6 +207,7 @@ export function Layout() {
           )}
           <Clock />
           <ApprovalBell />
+          <IntegrityWatchIndicator />
           <button
             className="stop"
             title="Cancel local operator, chat, speech and capture"
@@ -206,7 +217,7 @@ export function Layout() {
             Stop
           </button>
         </header>
-        <div className="content">
+        <div id="workspace-content" className="content" tabIndex={-1}>
           <Suspense fallback={<p role="status">Loading…</p>}>
             <Outlet />
           </Suspense>
