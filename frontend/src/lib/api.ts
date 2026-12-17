@@ -395,11 +395,13 @@ export interface SpeechHealth {
 export async function transcribeAudio(
   audioBlob: Blob,
   filename = 'recording.webm',
-  opts: { hotwords?: string; language?: string } = {},
+  opts: { hotwords?: string; language?: string; signal?: AbortSignal } = {},
 ): Promise<TranscriptionResult> {
+  opts.signal?.throwIfAborted();
   if (isTauri()) {
     try {
       const buffer = await audioBlob.arrayBuffer();
+      opts.signal?.throwIfAborted();
       return await tauriInvoke<TranscriptionResult>('transcribe_audio', {
         audioData: Array.from(new Uint8Array(buffer)),
         filename,
@@ -419,6 +421,7 @@ export async function transcribeAudio(
   const res = await apiFetch(`/v1/speech/transcribe`, {
     method: 'POST',
     body: formData,
+    signal: opts.signal,
   });
   if (!res.ok) {
     let detail = "";

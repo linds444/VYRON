@@ -16,6 +16,8 @@ from fastapi.responses import StreamingResponse
 
 from openjarvis.core.paths import get_config_dir
 from openjarvis.core.types import Message, Role, ToolCall
+from openjarvis.security.guardrails import SecurityBlockError
+from openjarvis.server.local_model_routing import select_local_model
 from openjarvis.server.model_capabilities import is_embed_only_model
 from openjarvis.server.models import (
     ChatCompletionChunk,
@@ -160,6 +162,9 @@ def _ensure_identity_prompt(messages: list[Message], app_config) -> list[Message
 async def chat_completions(request_body: ChatCompletionRequest, request: Request):
     """Handle chat completion requests (streaming and non-streaming)."""
     engine = request.app.state.engine
+    if request_body.model == "vyron-local-auto" or request_body.local_task is not None:
+        return await _handle_local_task(engine, request_body)
+
     agent = getattr(request.app.state, "agent", None)
     model = request_body.model
     use_server_agent = (
@@ -374,6 +379,44 @@ async def chat_completions(request_body: ChatCompletionRequest, request: Request
         source="server.chat",
     )
     return response
+
+
+async def _handle_local_task(
+    engine: Any, req: ChatCompletionRequest
+) -> ChatCompletionResponse:
+    """Return a stateless, text-only completion from a pinned on-device engine."""
+    if (
+        req.model != "vyron-local-auto"
+        or req.local_task is None
+        or req.agent_mode == "configured"
+        or req.stream
+        or req.tools
+        or any(
+            msg.role not in ("user", "assistant", "system")
+            or msg.tool_calls
+            or msg.tool_call_id
+            for msg in req.messages
+        )
+    ):
+        raise HTTPException(
+            422,
+            "Local task routing requires vyron-local-auto, a local_task, "
+            "and non-streaming text messages without tools",
+        )
+    route = await asyncio.to_thread(select_local_model, engine, req.local_task)
+    if route is None:
+        raise HTTPException(
+            503, "No approved on-device model is available for this task"
+        )
+    model, local = route
+    try:
+        return await asyncio.to_thread(_handle_direct, local, model, req)
+    except SecurityBlockError:
+        raise HTTPException(403, "Local inference blocked by security policy") from None
+    except Exception:
+        # Do not leak model paths, connection details, or user text into
+        # responses or request logs, or retry the prompt via another engine.
+        raise HTTPException(503, "On-device inference did not complete") from None
 
 
 def _response_content(response) -> str:

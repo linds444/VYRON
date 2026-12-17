@@ -1,6 +1,6 @@
 import { Documents } from "./Documents";
 import { create } from "zustand";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Link } from "react-router";
@@ -48,6 +48,11 @@ export const actions = {
     permission: "Application control",
     risk: "Changes desktop",
   },
+  "app.open.clock": {
+    label: "Open Clock",
+    permission: "Application control",
+    risk: "Changes desktop",
+  },
   "window.list": {
     label: "List window titles",
     permission: "Window metadata",
@@ -66,6 +71,13 @@ export const actions = {
 } as const satisfies Record<string, Capability>;
 type Action = keyof typeof actions;
 type Result = { output: string; elapsed_ms: number };
+const calculatorPlan = ["app.open.calculator", "accessibility.inspect"] as const;
+type StepState = "Ready" | "Awaiting native approval" | "Native result returned" | "Unverified" | "Cancelled";
+
+export function mayRetryStep(action: Action, attempts: number, status: string) {
+  return action === "accessibility.inspect" && attempts === 1 &&
+    status !== "Denied" && status !== "Cancelled" && !status.startsWith("Blocked");
+}
 interface Operation {
   blocked: Action[];
   assisted: boolean;
@@ -191,7 +203,7 @@ export async function inspectCalculator() {
 }
 export function stopNative() {
   epoch++;
-  operation.setState({ assisted: false, result: undefined });
+  operation.setState({ assisted: false, result: undefined, status: "Stop requested; already issued actions may not be reversible" });
   if (isTauri())
     void invoke("stop_operator").catch(() =>
       operation.setState({ status: "Stop could not be confirmed" }),
@@ -224,6 +236,67 @@ async function blocks(block?: Action) {
     operation.setState({ status: "Could not read action restrictions" });
   }
 }
+function OperatorPlan() {
+  const { blocked, assisted, paused, pending } = operation();
+  const [steps, setSteps] = useState<StepState[]>(["Ready", "Ready"]);
+  const [attempts, setAttempts] = useState([0, 0]);
+  const [terminal, setTerminal] = useState(false);
+  const revision = useRef(0);
+  const inflight = useRef(false);
+  useEffect(() => () => { revision.current++; }, []);
+  const index = steps.findIndex((state) => state !== "Native result returned");
+  const action = index < 0 ? undefined : calculatorPlan[index];
+  function cancel() {
+    revision.current++;
+    setTerminal(true);
+    setSteps((current) => current.map((state) => state === "Native result returned" ? state : "Cancelled"));
+    stopNative();
+  }
+  function reset() {
+    if (operation.getState().pending || inflight.current) return;
+    revision.current++;
+    setSteps(["Ready", "Ready"]);
+    setAttempts([0, 0]);
+    setTerminal(false);
+  }
+  async function requestStep() {
+    const current = operation.getState();
+    if (!action || terminal || inflight.current || current.pending || current.paused || !current.assisted || current.blocked.includes(action) || !isTauri()) return;
+    if (steps[index] !== "Ready" && !(steps[index] === "Unverified" && mayRetryStep(action, attempts[index], current.status))) return;
+    const token = ++revision.current;
+    const nativeGeneration = epoch;
+    const count = attempts[index] + 1;
+    inflight.current = true;
+    setAttempts((a) => a.map((value, i) => i === index ? count : value));
+    setSteps((a) => a.map((value, i) => i === index ? "Awaiting native approval" : value));
+    try {
+      const outcome = await run(action);
+      if (revision.current !== token) return;
+      if (epoch !== nativeGeneration) {
+        setTerminal(true);
+        setSteps((a) => a.map((value) => value === "Native result returned" ? value : "Cancelled"));
+        return;
+      }
+      if (!outcome && !mayRetryStep(action, count, operation.getState().status)) setTerminal(true);
+      setSteps((a) => a.map((value, i) => i === index ? (outcome ? "Native result returned" : "Unverified") : value));
+    } finally {
+      inflight.current = false;
+    }
+  }
+  return (
+    <section aria-label="Review operator plan">
+      <h3>Review plan: inspect Calculator</h3>
+      <p>Request each step separately. The desktop still asks for approval. A native reply is not proof of a visual match.</p>
+      <ol aria-live="polite">{calculatorPlan.map((step, i) => <li key={step}>{actions[step].label} · {steps[i]}</li>)}</ol>
+      <button disabled={!action || terminal || !assisted || paused || !!pending || !isTauri() || blocked.includes(action)} onClick={() => void requestStep()}>
+        {index >= 0 && steps[index] === "Unverified" ? "Retry inspection once" : "Request next step"}
+      </button>
+      <button disabled={!isTauri() || terminal || index < 0} onClick={cancel}>Stop plan and take over</button>
+      <button disabled={!!pending} onClick={reset}>Reset plan</button>
+    </section>
+  );
+}
+
 export function Operator() {
   const blocked = operation((s) => s.blocked);
   useEffect(() => {
@@ -284,19 +357,7 @@ export function Operator() {
             {paused ? "Resume" : "Pause and cancel"}
           </button>
         </div>
-        <button
-          disabled={
-            !assisted ||
-            paused ||
-            !!pending ||
-            !isTauri() ||
-            blocked.includes("app.open.calculator") ||
-            blocked.includes("accessibility.inspect")
-          }
-          onClick={inspectCalculator}
-        >
-          Open Calculator → Inspect controls (two approvals)
-        </button>
+        <OperatorPlan />
         {(Object.keys(actions) as Action[]).map((k) => (
           <div key={k} className="row">
             <div>

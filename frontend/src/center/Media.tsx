@@ -417,9 +417,19 @@ export function Voice() {
   useSignal("mediaError", !!speech.error);
   useSignal("speaking", playing);
   useEffect(() => {
-    const stopped = () => play(false);
+    const stopped = () => {
+      window.speechSynthesis?.cancel();
+      play(false);
+    };
     window.addEventListener("vyron-stop", stopped);
-    return () => window.removeEventListener("vyron-stop", stopped);
+    window.addEventListener("pagehide", stopped);
+    const hidden = () => { if (document.hidden) stopped(); };
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("vyron-stop", stopped);
+      window.removeEventListener("pagehide", stopped);
+      document.removeEventListener("visibilitychange", hidden);
+    };
   }, []);
   const [voices, list] = useState<SpeechSynthesisVoice[]>([]),
     [voice, pick] = useState(""),
@@ -452,6 +462,7 @@ export function Voice() {
   async function toggle() {
     if (!speech.isRecording) {
       window.speechSynthesis?.cancel();
+      play(false);
       useTtsStore.getState().stop();
       await speech.startRecording();
       return;

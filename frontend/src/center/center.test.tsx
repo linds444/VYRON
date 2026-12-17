@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Center from "./Center";
 import { Vision, Voice } from "./Media";
-import { run, operation, stopNative, inspectCalculator } from "./Operator";
+import { run, operation, stopNative, inspectCalculator, mayRetryStep, Operator } from "./Operator";
 import { invoke } from "@tauri-apps/api/core";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -323,4 +323,34 @@ it("opens dashboard controls without granting access and reflects capture until 
   expect(document.querySelector(".orb")?.getAttribute("data-state")).toBe(
     "Offline",
   );
+});
+
+
+it("permits one manual retry only for a read-only Operator inspection", () => {
+  expect(mayRetryStep("app.open.calculator", 1, "Unverified")).toBe(false);
+  expect(mayRetryStep("accessibility.inspect", 1, "Unverified")).toBe(true);
+  expect(mayRetryStep("accessibility.inspect", 2, "Unverified")).toBe(false);
+  expect(mayRetryStep("accessibility.inspect", 1, "Denied")).toBe(false);
+  expect(mayRetryStep("accessibility.inspect", 1, "Cancelled")).toBe(false);
+  expect(mayRetryStep("accessibility.inspect", 1, "Blocked until desktop restart")).toBe(false);
+});
+
+it("does not dispatch the next Operator step without another user click", async () => {
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
+  operation.setState({ assisted: true });
+  vi.mocked(invoke).mockImplementation(async (cmd) => {
+    if (cmd === "operator_blocks") return [];
+    return { output: "native response", elapsed_ms: 1 };
+  });
+  await act(async () =>
+    root.render(<MemoryRouter><Operator /></MemoryRouter>),
+  );
+  const calls = () => vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === "run_operator");
+  expect(calls()).toHaveLength(0);
+  await click("Request next step");
+  expect(calls()).toEqual([["run_operator", { action: "app.open.calculator", assisted: true }]]);
+  expect(document.body.textContent).toContain("Native result returned");
+  await click("Request next step");
+  expect(calls()).toHaveLength(2);
+  expect(calls()[1][1]).toEqual({ action: "accessibility.inspect", assisted: true });
 });

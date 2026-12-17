@@ -24,6 +24,7 @@ pub fn plan(platform: &str, id: &str, assisted: bool) -> Result<Plan, &'static s
         }
         "app.open.calculator" => "Launch Calculator and verify its process",
         "app.open.editor" => "Launch TextEdit or Notepad and verify its process",
+        "app.open.clock" => "Launch the system Clock and check its process or window. No alarms are changed.",
         "window.list" => "Read visible application and window titles",
         "accessibility.inspect" => "Read accessible roles and labels in Calculator",
         "security.status" => "Read firewall and encryption status",
@@ -41,6 +42,14 @@ return "Calculator running""#
                     r#"tell application id "com.apple.TextEdit" to activate
 if not (application id "com.apple.TextEdit" is running) then error "Launch not verified"
 return "TextEdit running""#
+                }
+                "app.open.clock" => {
+                    r#"tell application id "com.apple.clock" to activate
+repeat 15 times
+if application id "com.apple.clock" is running then return "Clock process verified"
+delay 0.2
+end repeat
+error "Clock could not be verified""#
                 }
                 "window.list" => {
                     r#"tell application "System Events"
@@ -117,6 +126,27 @@ if ($root.Current.ProcessId -ne $p.Id) {exit 1}
             let script = match id {
                 "app.open.calculator" => r#"Start-Process "$env:SystemRoot\System32\calc.exe"; Start-Sleep -Milliseconds 900; Get-Process CalculatorApp,Calculator -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty ProcessName"#,
                 "app.open.editor" => r#"Start-Process "$env:SystemRoot\System32\notepad.exe"; Start-Sleep -Milliseconds 900; Get-Process notepad | Select-Object -First 1 -ExpandProperty ProcessName"#,
+                "app.open.clock" => r#"$ErrorActionPreference='Stop'
+$family='Microsoft.WindowsAlarms_8wekyb3d8bbwe'
+$packages=@(Get-AppxPackage -Name Microsoft.WindowsAlarms | Where-Object PackageFamilyName -CEQ $family)
+if ($packages.Count -ne 1 -or !$packages[0].InstallLocation) {exit 1}
+$package=$packages[0]
+$manifest=Get-AppxPackageManifest -Package $package
+$known=@($manifest.Package.Applications.Application | ForEach-Object { "$family!$($_.Id)" })
+$registered=@(Get-StartApps | Where-Object { $known -ccontains $_.AppID })
+if ($registered.Count -ne 1) {exit 1}
+Start-Process "$env:SystemRoot\explorer.exe" -ArgumentList ('shell:AppsFolder\' + $registered[0].AppID)
+$prefix=$package.InstallLocation.TrimEnd('\')+'\'
+for ($i=0; $i -lt 15; $i++) {
+    $clock=Get-Process -ErrorAction SilentlyContinue | Where-Object {
+        $_.SessionId -eq [System.Diagnostics.Process]::GetCurrentProcess().SessionId -and
+        $_.MainWindowHandle -ne 0 -and $_.Path -and
+        $_.Path.StartsWith($prefix,[System.StringComparison]::OrdinalIgnoreCase)
+    } | Select-Object -First 1
+    if ($clock) { 'Clock window verified'; exit 0 }
+    Start-Sleep -Milliseconds 200
+}
+exit 1"#,
                 "window.list" => "Get-Process | Where-Object MainWindowHandle -ne 0 | Select-Object ProcessName,MainWindowTitle | Out-String",
                 "accessibility.inspect" => r#"Add-Type -AssemblyName UIAutomationClient
 $p = Get-Process CalculatorApp,Calculator -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
@@ -164,6 +194,7 @@ mod tests {
         for platform in ["macos", "windows"] {
             for id in [
                 "app.open.editor",
+                "app.open.clock",
                 "app.open.calculator",
                 "calculator.focus",
                 "calculator.layout",

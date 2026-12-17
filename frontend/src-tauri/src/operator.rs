@@ -106,6 +106,7 @@ pub async fn run_operator(
         _=tokio::time::sleep(Duration::from_secs(10))=>Err("Verification timed out".into()),
         result=command.output()=>{
             let out=result.map_err(|_|"Native adapter unavailable")?;
+            if generation != GENERATION.load(Ordering::SeqCst) { return Err("Cancelled; a native action already issued may not be reversible".into()); }
             if !out.status.success() || out.stdout.iter().all(u8::is_ascii_whitespace){
                 return Err("Unable to verify. Check app availability and OS permissions.".into())
             }

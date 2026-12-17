@@ -13,14 +13,17 @@ export function useSpeech(device = "") {
 
   const settle = useRef<((text:string)=>void)|null>(null);
   const epoch = useRef(0);
+  const inFlight = useRef<AbortController | null>(null);
   const release = useCallback(() => {
     epoch.current++;
+    inFlight.current?.abort();
+    inFlight.current = null;
     settle.current?.("");
     settle.current=null;
     const recorder = mediaRecorderRef.current;
     if (recorder) {
       recorder.ondataavailable = recorder.onstop = null;
-      if (recorder.state === 'recording') recorder.stop();
+      if (recorder.state !== 'inactive') recorder.stop();
     }
     mediaRecorderRef.current = null;
     streamRef.current?.getTracks().forEach(t => t.stop());
@@ -31,9 +34,12 @@ export function useSpeech(device = "") {
   useEffect(() => {
     window.addEventListener('vyron-stop', release);
     window.addEventListener('pagehide', release);
+    const hidden = () => { if (document.hidden) release(); };
+    document.addEventListener('visibilitychange', hidden);
     return () => {
       window.removeEventListener('vyron-stop', release);
       window.removeEventListener('pagehide', release);
+      document.removeEventListener('visibilitychange', hidden);
       release();
     };
   }, [release]);
@@ -72,6 +78,11 @@ export function useSpeech(device = "") {
         if (e.data.size > 0) chunksRef.current.push(e.data);
       };
 
+      recorder.onerror = () => {
+        if (token !== epoch.current) return;
+        release();
+        setError("Microphone recording interrupted");
+      };
       recorder.start();
       mediaRecorderRef.current = recorder;
       setState('recording');
@@ -93,7 +104,11 @@ export function useSpeech(device = "") {
 
       const token = epoch.current;
       settle.current=resolve;
+      const controller = new AbortController();
+      inFlight.current = controller;
       recorder.onstop = async () => {
+        if (token !== epoch.current) return;
+        mediaRecorderRef.current = null;
         setState('transcribing');
 
         // Stop all audio tracks
@@ -104,13 +119,15 @@ export function useSpeech(device = "") {
         chunksRef.current = [];
 
         try {
-          const result = await transcribeAudio(blob);
+          const result = await transcribeAudio(blob, undefined, { signal: controller.signal });
           if(token!==epoch.current)return;
+          inFlight.current=null;
           settle.current=null;
           setState('idle');
           resolve(epoch.current === token ? result.text : "");
         } catch (err) {
           if(token!==epoch.current)return;
+          inFlight.current=null;
           settle.current=null;
           setState('idle');
           const msg = err instanceof Error ? err.message : 'Transcription failed';

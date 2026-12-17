@@ -8,6 +8,8 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+LocalTask = Literal["chat", "coding", "reasoning"]
+
 # ---------------------------------------------------------------------------
 # Request models
 # ---------------------------------------------------------------------------
@@ -24,6 +26,7 @@ class ChatMessage(BaseModel):
 class ChatCompletionRequest(BaseModel):
     agent_mode: Literal["auto", "direct", "configured"] = "auto"
     model: str
+    local_task: Optional[LocalTask] = None
     messages: List[ChatMessage]
     temperature: float = 0.7
     max_tokens: int = 1024

@@ -1,4 +1,5 @@
 import { Integrity } from "./Integrity";
+import { IntegrityWatch } from "./IntegrityWatch";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { apiFetch, isTauri } from "../lib/api";
@@ -96,6 +97,7 @@ export function Security({ hardware }: { hardware: React.ReactNode }) {
     <>
       <h1>Cybersecurity</h1>
       <Integrity />
+      <IntegrityWatch />
       <section>
         <h2>System Guardian</h2>
         {hardware}
