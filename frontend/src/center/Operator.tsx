@@ -15,6 +15,7 @@ type Capability = {
     | "Accessibility"
     | "Security inspection";
   risk: "Low" | "Sensitive" | "Changes desktop";
+  description?: string;
 };
 // Informational metadata only. The Rust plan remains authoritative.
 export const actions = {
@@ -37,6 +38,18 @@ export const actions = {
     label: "Press 7 in Calculator",
     permission: "Accessibility",
     risk: "Changes desktop",
+  },
+  "editor.type.sample": {
+    label: "Insert fixed sample in a new TextEdit document",
+    permission: "Application control",
+    risk: "Changes desktop",
+    description: "Opens a new unsaved document and inserts VYRON test. Existing documents are not edited.",
+  },
+  "editor.scroll.next": {
+    label: "Scroll TextEdit down",
+    permission: "Accessibility",
+    risk: "Changes desktop",
+    description: "Requires a single TextEdit window with content that can scroll down. No document text is read or changed.",
   },
   "app.open.calculator": {
     label: "Open Calculator",
@@ -70,6 +83,9 @@ export const actions = {
   },
 } as const satisfies Record<string, Capability>;
 type Action = keyof typeof actions;
+function isAvailable(action: Action) {
+  return !action.startsWith("editor.") || (isTauri() && navigator.platform.startsWith("Mac"));
+}
 type Result = { output: string; elapsed_ms: number };
 const calculatorPlan = ["app.open.calculator", "accessibility.inspect"] as const;
 type StepState = "Ready" | "Awaiting native approval" | "Native result returned" | "Unverified" | "Cancelled";
@@ -132,7 +148,7 @@ function log(id: string, action: Action, status: string) {
 }
 export async function run(action: Action) {
   const { pending, assisted } = operation.getState();
-  if (pending || operation.getState().paused || !isTauri()) return;
+  if (pending || operation.getState().paused || !isTauri() || !isAvailable(action)) return;
   const generation = epoch;
   const id = crypto.randomUUID();
   if (operation.getState().blocked.includes(action)) {
@@ -211,18 +227,22 @@ export function stopNative() {
 }
 export function OperatorStatus({ stop }: { stop: () => void }) {
   const pending = operation((s) => s.pending);
+  const status = operation((s) => s.status);
   useEffect(() => {
     if (!isTauri()) return;
-    const registration = listen("vyron-stop", stop);
+    const registration = listen("vyron-stop", stop).catch(() => undefined);
     return () => {
-      void registration.then((f) => f());
+      void registration.then((f) => f?.());
     };
   }, [stop]);
   return pending ? (
-    <div className="ops" role="status">
-      {actions[pending].label} · Awaiting approval or verification{" "}
-      <button onClick={stop}>Stop</button>
-    </div>
+    <aside className="ops" aria-label="Live operation">
+      <p role="status" aria-atomic="true">
+        <strong>{actions[pending].label}</strong>
+        <span>{status}</span>
+      </p>
+      <button type="button" onClick={stop}>Stop and take over</button>
+    </aside>
   ) : null;
 }
 async function blocks(block?: Action) {
@@ -284,15 +304,17 @@ function OperatorPlan() {
     }
   }
   return (
-    <section aria-label="Review operator plan">
-      <h3>Review plan: inspect Calculator</h3>
+    <section className="operator-plan" aria-labelledby="operator-plan-heading">
+      <h3 id="operator-plan-heading">Review plan: inspect Calculator</h3>
       <p>Request each step separately. The desktop still asks for approval. A native reply is not proof of a visual match.</p>
       <ol aria-live="polite">{calculatorPlan.map((step, i) => <li key={step}>{actions[step].label} · {steps[i]}</li>)}</ol>
-      <button disabled={!action || terminal || !assisted || paused || !!pending || !isTauri() || blocked.includes(action)} onClick={() => void requestStep()}>
-        {index >= 0 && steps[index] === "Unverified" ? "Retry inspection once" : "Request next step"}
-      </button>
-      <button disabled={!isTauri() || terminal || index < 0} onClick={cancel}>Stop plan and take over</button>
-      <button disabled={!!pending} onClick={reset}>Reset plan</button>
+      <div className="controls">
+        <button disabled={!action || terminal || !assisted || paused || !!pending || !isTauri() || blocked.includes(action)} onClick={() => void requestStep()}>
+          {index >= 0 && steps[index] === "Unverified" ? "Retry inspection once" : "Request next step"}
+        </button>
+        <button disabled={!isTauri() || terminal || index < 0} onClick={cancel}>Stop plan and take over</button>
+        <button disabled={!!pending} onClick={reset}>Reset plan</button>
+      </div>
     </section>
   );
 }
@@ -317,7 +339,7 @@ export function Operator() {
   return (
     <>
       <h1>Live Operator</h1>
-      <section>
+      <section className="operator-actions">
         <h2>Native actions</h2>
         {!isTauri() && <p>Requires VYRON desktop on macOS or Windows.</p>}
         <p>
@@ -358,36 +380,43 @@ export function Operator() {
           </button>
         </div>
         <OperatorPlan />
-        {(Object.keys(actions) as Action[]).map((k) => (
-          <div key={k} className="row">
-            <div>
-              <code>{k}</code>
-              {isTauri() &&
-                (blocked.includes(k) ? (
-                  <p>Blocked until desktop restart</p>
-                ) : (
-                  <button disabled={!!pending} onClick={() => blocks(k)}>
-                    Block until restart
-                  </button>
-                ))}
-              <p>
-                {actions[k].permission} · {actions[k].risk}
-              </p>
+        {isTauri() && !isAvailable("editor.type.sample") && (
+          <p>TextEdit sample insertion and scrolling are macOS-only.</p>
+        )}
+        {(Object.keys(actions) as Action[]).filter(isAvailable).map((k) => {
+          const capability: Capability = actions[k];
+          return (
+            <div key={k} className="operator-action">
+              <div>
+                <code>{k}</code>
+                <p>{capability.permission} · {capability.risk}</p>
+                {capability.description && <p>{capability.description}</p>}
+                {isTauri() && blocked.includes(k) && <p>Blocked until desktop restart</p>}
+              </div>
+              <div className="controls">
+                <button
+                  disabled={
+                    paused ||
+                    !isTauri() ||
+                    !!pending ||
+                    blocked.includes(k) ||
+                    (!assisted && actions[k].risk === "Changes desktop")
+                  }
+                  onClick={() => run(k)}
+                >
+                  {actions[k].label}
+                </button>
+                {isTauri() && !blocked.includes(k) && (
+                  <button
+                    disabled={!!pending}
+                    aria-label={"Block " + actions[k].label + " until restart"}
+                    onClick={() => blocks(k)}
+                  >Block until restart</button>
+                )}
+              </div>
             </div>
-            <button
-              disabled={
-                paused ||
-                !isTauri() ||
-                !!pending ||
-                blocked.includes(k) ||
-                (!assisted && actions[k].risk === "Changes desktop")
-              }
-              onClick={() => run(k)}
-            >
-              {actions[k].label}
-            </button>
-          </div>
-        ))}
+          );
+        })}
         <p role="status">{status}</p>
         {result && (
           <>

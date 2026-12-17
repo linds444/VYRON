@@ -60,6 +60,36 @@ def test_transcribe_endpoint(client, mock_speech_backend):
     assert data["duration_seconds"] == 1.5
 
 
+def test_local_only_rejects_nonlocal_backend_before_reading_audio(
+    client, mock_speech_backend
+):
+    mock_speech_backend.backend_id = "faster-whisper"
+    response = client.post("/v1/speech/transcribe?local_only=true")
+    assert response.status_code == 503
+    mock_speech_backend.transcribe.assert_not_called()
+
+
+def test_local_only_passes_audio_to_concrete_on_device_backend(
+    client, app_with_speech
+):
+    from openjarvis.speech.faster_whisper import FasterWhisperBackend
+
+    app_with_speech.state.speech_backend = FasterWhisperBackend.__new__(
+        FasterWhisperBackend
+    )
+    with patch.object(
+        FasterWhisperBackend, "transcribe",
+        return_value=TranscriptionResult(text="spoken"),
+    ) as transcribe:
+        response = client.post(
+            "/v1/speech/transcribe?local_only=true",
+            files={"file": ("local.webm", b"test audio", "audio/webm")},
+        )
+    assert response.status_code == 200
+    assert response.json()["text"] == "spoken"
+    transcribe.assert_called_once_with(b"test audio", format="webm", language=None)
+
+
 def test_transcribe_endpoint_offloads_backend_work(client, mock_speech_backend):
     expected = TranscriptionResult(
         text="Offloaded",

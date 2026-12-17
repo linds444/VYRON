@@ -999,11 +999,19 @@ speech_router = APIRouter(prefix="/v1/speech", tags=["speech"])
 
 
 @speech_router.post("/transcribe")
-async def transcribe_speech(request: Request):
+async def transcribe_speech(request: Request, local_only: bool = False):
     """Transcribe uploaded audio to text."""
     backend = getattr(request.app.state, "speech_backend", None)
     if backend is None:
         raise HTTPException(status_code=501, detail="Speech backend not configured")
+
+    if local_only:
+        from openjarvis.speech.faster_whisper import FasterWhisperBackend
+
+        if type(backend) is not FasterWhisperBackend:
+            raise HTTPException(
+                status_code=503, detail="On-device speech recognition is not configured"
+            )
 
     form = await request.form()
     audio_file = form.get("file")

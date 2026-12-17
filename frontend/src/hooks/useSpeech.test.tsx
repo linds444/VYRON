@@ -21,7 +21,7 @@ it('discards an outstanding permission grant after Stop', async () => {
   let hook!: ReturnType<typeof useSpeech>;
   function Harness() { hook = useSpeech(); return null; }
   await act(async () => root.render(<Harness />));
-  let start!: Promise<void>;
+  let start!: ReturnType<typeof hook.startRecording>;
   await act(async () => { start = hook.startRecording(); });
   await act(async () => {
     window.dispatchEvent(new Event('vyron-stop'));

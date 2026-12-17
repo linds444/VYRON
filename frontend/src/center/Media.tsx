@@ -1,7 +1,9 @@
+import { VoiceHandsFree } from "./VoiceHandsFree";
 import { useSignal } from "./status";
 import { changeDraft } from "./drafts";
 import { voiceGate } from "./voiceGate";
 import { sample, difference } from "./difference";
+import { RollingVision, ROLLING_VISION_MS } from "./RollingVision";
 import { operation, run } from "./Operator";
 import { isTauri } from "../lib/api";
 import { useEffect, useRef, useState } from "react";
@@ -107,6 +109,9 @@ export function Vision({
   useSignal("observing", active);
   useSignal("processing", busy);
   const [sharing, share] = useState(false);
+  const [rollingConsent, setRollingConsent] = useState(false);
+  const [rollingDeadline, setRollingDeadline] = useState<number | null>(null);
+  const [starting, setStarting] = useState(false);
   const { assisted, paused, pending } = operation();
   async function observeLaunch() {
     const token = epoch.current;
@@ -141,10 +146,16 @@ export function Vision({
   const cameras = useDevices("videoinput", active);
   function stop() {
     epoch.current++;
-    stream.current?.getTracks().forEach((t) => t.stop());
+    stream.current?.getTracks().forEach((t) => {
+      t.onended = null;
+      t.stop();
+    });
     stream.current = null;
     if (video.current) video.current.srcObject = null;
     show(false);
+    setStarting(false);
+    setRollingDeadline(null);
+    setRollingConsent(false);
   }
   function clear() {
     stop();
@@ -157,35 +168,56 @@ export function Vision({
   useEffect(() => {
     window.addEventListener("vyron-stop", clear);
     window.addEventListener("pagehide", clear);
+    const onVisibility = () => { if (document.hidden) clear(); };
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.removeEventListener("vyron-stop", clear);
       window.removeEventListener("pagehide", clear);
+      document.removeEventListener("visibilitychange", onVisibility);
       clear();
     };
   }, [screen]);
   async function start(display: boolean) {
+    const continuous = rollingConsent;
     clear();
+    if (document.hidden) return;
+    setStarting(true);
     const token = epoch.current;
     try {
       const media = display
         ? await navigator.mediaDevices.getDisplayMedia({
-            video: { frameRate: { ideal: 5, max: 10 } },
+            video: { frameRate: continuous ? { ideal: 2, max: 5 } : { ideal: 5, max: 10 } },
             audio: false,
           })
         : await navigator.mediaDevices.getUserMedia({
-            video: device ? { deviceId: { exact: device } } : true,
+            video: {
+              ...(device ? { deviceId: { exact: device } } : {}),
+              ...(continuous ? { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 2, max: 5 } } : {}),
+            },
             audio: false,
           });
-      if (token !== epoch.current) {
+      if (token !== epoch.current || document.hidden || !video.current) {
         media.getTracks().forEach((t) => t.stop());
+        if (token === epoch.current) stop();
         return;
       }
+      const track = media.getVideoTracks()[0];
+      if (!track || track.readyState === "ended") {
+        media.getTracks().forEach((t) => t.stop());
+        throw Error("No active video track");
+      }
       stream.current = media;
-      media.getVideoTracks()[0].onended = stop;
-      video.current!.srcObject = media;
+      track.onended = () => {
+        if (token === epoch.current) clear();
+      };
+      video.current.srcObject = media;
       share(display);
+      setRollingDeadline(continuous ? performance.now() + ROLLING_VISION_MS : null);
+      setStarting(false);
       show(true);
     } catch {
+      if (token !== epoch.current) return;
+      clear();
       reply(
         "Capture unavailable. Check device permission and webview support.",
       );
@@ -289,7 +321,7 @@ export function Vision({
             <option value={2}>Center crop · 2×</option>
             <option value={3}>Center crop · 3×</option>
           </select>
-          {!active && (
+          {!active && !starting && (
             <label>
               Import image{" "}
               <input
@@ -326,8 +358,16 @@ export function Vision({
               <option key={v}>{v}</option>
             ))}
           </select>
-          {!active ? (
+          {!active && !starting ? (
             <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={rollingConsent}
+                  onChange={(e) => setRollingConsent(e.target.checked)}
+                />{" "}
+                Observe visual changes locally for up to 60 seconds
+              </label>
               {source !== "screen" && (
                 <button onClick={() => start(false)}>Start camera</button>
               )}
@@ -339,12 +379,24 @@ export function Vision({
             </>
           ) : (
             <>
-              <button onClick={snapshot}>Take snapshot and stop</button>
-              <button onClick={clear}>Stop capture</button>
+              {active && rollingDeadline === null && (
+                <button onClick={snapshot}>Take snapshot and stop</button>
+              )}
+              <button onClick={clear}>{starting ? "Cancel capture request" : "Stop capture"}</button>
             </>
           )}
         </div>
-        {active && sharing && isTauri() && (
+        {!active && !starting && (
+          <p>
+            Local observation compares full-frame brightness samples, one second
+            apart. It uses no audio, model, uploads, recording, or computer
+            actions, and stops if this window becomes hidden.
+          </p>
+        )}
+        {active && rollingDeadline !== null && (
+          <RollingVision video={video} deadline={rollingDeadline} stop={clear} />
+        )}
+        {active && rollingDeadline === null && sharing && isTauri() && (
           <>
             <p>
               Share a display to observe Calculator opening. Requires Assisted
@@ -404,6 +456,7 @@ export function Vision({
   );
 }
 export function Voice() {
+  const [handsFree, setHandsFree] = useState(false);
   const [automatic, auto] = useState(false);
   const [mic, choose] = useState(""),
     [text, set] = useState(""),
@@ -488,6 +541,15 @@ export function Voice() {
   return (
     <>
       <h1>Voice</h1>
+      <VoiceHandsFree
+        mic={mic}
+        voice={voices.find((v) => v.voiceURI === voice) || voices[0]}
+        rate={speed}
+        volume={volume}
+        disabled={speech.state !== "idle"}
+        onActive={setHandsFree}
+      />
+      <fieldset disabled={handsFree}>
       <section>
         <h2>Microphone · {speech.state}</h2>
         {speech.isRecording && speech.stream && (
@@ -615,6 +677,7 @@ export function Voice() {
         <p>Chat uses the configured speech service.</p>
         <Link to="/settings">Configure chat speech ↗</Link>
       </section>
+      </fieldset>
     </>
   );
 }

@@ -822,3 +822,55 @@ html.light .vx .center h2 a:hover {
     right: 5vw;
   }
 }
+
+/* Operator status, review controls, and action rows remain usable at zoom. */
+.vx .ops {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  max-width: min(420px, calc(100vw - 24px));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  right: max(12px, env(safe-area-inset-right));
+  overflow-wrap: anywhere;
+}
+.vx .ops :is(strong, span) {
+  display: block;
+}
+.vx .ops button {
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid currentColor;
+  border-radius: 7px;
+}
+.center .operator-plan {
+  margin-block: 16px 8px;
+}
+.operator-plan ol {
+  list-style: decimal;
+  padding-inline-start: 24px;
+  margin-block-end: 12px;
+}
+.operator-action {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 16px;
+  padding-block: 12px;
+  border-block-end: 1px solid var(--line);
+}
+.operator-action p {
+  margin: 4px 0;
+}
+.vx .operator-actions :is(button, select) {
+  min-height: 44px;
+}
+.vx :is(.ops, .operator-actions) :focus-visible {
+  outline-offset: 2px;
+}
+@media (max-width: 650px) {
+  .operator-action {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -3,7 +3,11 @@ import { transcribeAudio, fetchSpeechHealth } from '../lib/api';
 
 export type SpeechState = 'idle' | 'recording' | 'transcribing';
 
-export function useSpeech(device = "") {
+type Transcriber = (audio: Blob, signal: AbortSignal) => Promise<{ text: string }>;
+const defaultTranscribe: Transcriber = (audio, signal) =>
+  transcribeAudio(audio, undefined, { signal });
+
+export function useSpeech(device = "", transcribe: Transcriber = defaultTranscribe, checkHealth = true) {
   const [state, setState] = useState<SpeechState>('idle');
   const [error, setError] = useState<string | null>(null);
   const [available, setAvailable] = useState(false);
@@ -46,17 +50,18 @@ export function useSpeech(device = "") {
 
   // Check if speech backend is available on mount
   useEffect(() => {
+    if (!checkHealth) return;
     fetchSpeechHealth()
       .then((health) => setAvailable(health.available))
       .catch(() => setAvailable(false));
-  }, []);
+  }, [checkHealth]);
 
-  const startRecording = useCallback(async (): Promise<void> => {
+  const startRecording = useCallback(async (): Promise<MediaStream | null> => {
     setError(null);
 
     if (!navigator.mediaDevices?.getUserMedia) {
       setError('Microphone not supported in this browser');
-      return;
+      return null;
     }
 
     release();
@@ -67,7 +72,7 @@ export function useSpeech(device = "") {
       } });
       if (token !== epoch.current) {
         stream.getTracks().forEach(t => t.stop());
-        return;
+        return null;
       }
       streamRef.current = stream;
 
@@ -86,11 +91,12 @@ export function useSpeech(device = "") {
       recorder.start();
       mediaRecorderRef.current = recorder;
       setState('recording');
+      return stream;
     } catch (err) {
-      if(token!==epoch.current)return;
+      if(token!==epoch.current)return null;
       release();
       setError('Microphone or recording unavailable');
-      setState('idle');
+      return null;
     }
   }, [device,release]);
 
@@ -119,7 +125,7 @@ export function useSpeech(device = "") {
         chunksRef.current = [];
 
         try {
-          const result = await transcribeAudio(blob, undefined, { signal: controller.signal });
+          const result = await transcribe(blob, controller.signal);
           if(token!==epoch.current)return;
           inFlight.current=null;
           settle.current=null;
@@ -138,7 +144,7 @@ export function useSpeech(device = "") {
 
       recorder.stop();
     });
-  }, []);
+  }, [transcribe]);
 
   return {
     cancel:release,

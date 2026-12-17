@@ -1,0 +1,93 @@
+name: VYRON desktop acceptance preview
+
+on:
+  push:
+    branches: ['vyron/native-acceptance-preview']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vyron-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    if: github.repository == 'linds444/VYRON' && github.ref == 'refs/heads/vyron/native-acceptance-preview'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            bundle: app
+            expected_arch: arm64
+          - os: windows-latest
+            bundle: nsis
+            expected_arch: X64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      VYRON_BACKEND_REF: vyron/native-acceptance-preview
+      VITE_VYRON_UPDATES: 'false'
+      VITE_ANALYTICS_INVITATION: 'false'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Verify runner architecture
+        shell: bash
+        env:
+          EXPECTED: ${{ matrix.expected_arch }}
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            test "$(uname -m)" = "$EXPECTED"
+          else
+            test "$RUNNER_ARCH" = "$EXPECTED"
+          fi
+      - name: Install locked UI dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Test frontend
+        working-directory: frontend
+        run: npm test
+      - name: Compile frontend for Rust tests
+        working-directory: frontend
+        run: npm run build:tauri
+      - name: Test desktop Rust crate
+        working-directory: frontend/src-tauri
+        run: cargo test --locked
+      - name: Build local-test package (no production signing)
+        working-directory: frontend
+        env:
+          BUNDLE_KIND: ${{ matrix.bundle }}
+        shell: bash
+        run: npm run tauri -- build --bundles "$BUNDLE_KIND"
+      - name: Archive the package and exact source SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p acceptance
+          printf '%s\n' "$GITHUB_SHA" > acceptance/source-sha.txt
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            app="frontend/src-tauri/target/release/bundle/macos/VYRON.app"
+            test -d "$app"
+            ditto -c -k --sequesterRsrc --keepParent "$app" acceptance/VYRON-macos-arm64.zip
+            ( cd acceptance && shasum -a 256 VYRON-macos-arm64.zip > SHA256SUMS.txt )
+          else
+            shopt -s nullglob
+            installers=(frontend/src-tauri/target/release/bundle/nsis/*.exe)
+            test "${#installers[@]}" -eq 1
+            cp "${installers[0]}" acceptance/VYRON-windows-x64.exe
+            ( cd acceptance && sha256sum VYRON-windows-x64.exe > SHA256SUMS.txt )
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vyron-preview-${{ matrix.os }}-${{ github.sha }}
+          path: acceptance/
+          if-no-files-found: error
+          retention-days: 14
+

@@ -22,6 +22,8 @@ pub fn plan(platform: &str, id: &str, assisted: bool) -> Result<Plan, &'static s
         "calculator.seven" => {
             "Press digit 7 once in Calculator. This changes the current calculation."
         }
+        "editor.type.sample" => "Open a new unsaved TextEdit document and insert the fixed text VYRON test. Existing documents are not edited.",
+        "editor.scroll.next" => "Scroll the single focused TextEdit window down. No document text is read or changed.",
         "app.open.calculator" => "Launch Calculator and verify its process",
         "app.open.editor" => "Launch TextEdit or Notepad and verify its process",
         "app.open.clock" => "Launch the system Clock and check its process or window. No alarms are changed.",
@@ -95,17 +97,73 @@ end tell
 end tell"#
                 }
                 "calculator.seven" => {
-                    r#"tell application "System Events"
-set targetApp to first application process whose bundle identifier is "com.apple.calculator"
-repeat with e in entire contents of front window of targetApp
-if role of e is "AXButton" and name of e is "7" and enabled of e then
-perform action "AXPress" of e
-return "AXPress returned. Check the display."
-end if
+                    r#"tell application id "com.apple.calculator" to activate
+tell application "System Events"
+set candidates to every application process whose bundle identifier is "com.apple.calculator"
+if (count of candidates) is not 1 then error "Calculator process ambiguous"
+set targetApp to item 1 of candidates
+if not (frontmost of targetApp) or (count of windows of targetApp) is not 1 then error "Calculator window unavailable"
+set win to front window of targetApp
+set buttonsFound to {}
+set displayFound to {}
+repeat with e in entire contents of win
+if role of e is "AXButton" and name of e is "7" and enabled of e then set end of buttonsFound to contents of e
+if role of e is "AXStaticText" and (description of e is "Display" or name of e is "Display") then set end of displayFound to contents of e
 end repeat
-error "Digit unavailable"
+if (count of buttonsFound) is not 1 or (count of displayFound) is not 1 then error "Calculator controls ambiguous"
+set buttonRef to item 1 of buttonsFound
+set displayRef to item 1 of displayFound
+set beforeValue to value of displayRef as text
+if not (frontmost of targetApp) or not (exists buttonRef) or not (enabled of buttonRef) then error "Target changed"
+perform action "AXPress" of buttonRef
+repeat 8 times
+delay 0.1
+if not (frontmost of targetApp) or not (exists displayRef) then error "Target changed"
+set afterValue to value of displayRef as text
+if afterValue is not beforeValue and afterValue ends with "7" then return "Calculator display change verified"
+end repeat
+error "Press not verified"
 end tell"#
                 }
+                "editor.type.sample" => r#"tell application id "com.apple.TextEdit"
+activate
+set sampleDocument to make new document
+if (count of documents) is 0 then error "No new document"
+if text of sampleDocument as text is not "" then error "New document is not empty"
+set text of sampleDocument to "VYRON test"
+if text of sampleDocument as text is not "VYRON test" then error "Insertion not verified"
+return "Fixed sample inserted and verified in a new unsaved document"
+end tell"#,
+                "editor.scroll.next" => r#"tell application "System Events"
+set candidates to every application process whose bundle identifier is "com.apple.TextEdit"
+if (count of candidates) is not 1 then error "TextEdit process ambiguous"
+set targetApp to item 1 of candidates
+if (count of windows of targetApp) is not 1 then error "TextEdit window ambiguous"
+set frontmost of targetApp to true
+set win to front window of targetApp
+if subrole of win is not "AXStandardWindow" then error "Nonstandard window"
+set scrollAreas to {}
+repeat with e in entire contents of win
+if role of e is "AXScrollArea" then set end of scrollAreas to contents of e
+end repeat
+if (count of scrollAreas) is not 1 then error "Scroll area ambiguous"
+set barsFound to {}
+repeat with e in entire contents of item 1 of scrollAreas
+if role of e is "AXScrollBar" and (value of attribute "AXOrientation" of e) is "AXVerticalOrientation" then set end of barsFound to contents of e
+end repeat
+if (count of barsFound) is not 1 then error "Vertical scroll bar ambiguous"
+set barRef to item 1 of barsFound
+set beforeValue to value of barRef as real
+if beforeValue < 0 or beforeValue ≥ 1 then error "No downward scroll available"
+set expectedValue to beforeValue + 0.15
+if expectedValue > 1 then set expectedValue to 1
+if not (frontmost of targetApp) or not (exists barRef) then error "Target changed"
+set value of barRef to expectedValue
+delay 0.15
+if not (frontmost of targetApp) or not (exists barRef) then error "Target changed"
+if (value of barRef as real) ≤ beforeValue then error "Scroll not verified"
+return "TextEdit downward scroll verified"
+end tell"#,
                 "security.status" => {
                     r#"return (do shell script "/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate") & linefeed & (do shell script "/usr/bin/fdesetup status")"#
                 }
@@ -117,8 +175,12 @@ end tell"#
             macro_rules! calculator {
                 ($body:literal) => {concat!(r#"$ErrorActionPreference='Stop'
 Add-Type -AssemblyName UIAutomationClient
-$p = Get-Process CalculatorApp,Calculator -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
-if (!$p -or $p.Path -notlike "$env:ProgramFiles\WindowsApps\Microsoft.WindowsCalculator_*\Calculator*.exe") {exit 1}
+$procs = @(Get-Process CalculatorApp,Calculator -ErrorAction SilentlyContinue | Where-Object {
+    $_.SessionId -eq [System.Diagnostics.Process]::GetCurrentProcess().SessionId -and $_.MainWindowHandle -ne 0 -and
+    $_.Path -like "$env:ProgramFiles\WindowsApps\Microsoft.WindowsCalculator_*\Calculator*.exe"
+})
+if ($procs.Count -ne 1) {exit 1}
+$p=$procs[0]
 $root=[System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
 if ($root.Current.ProcessId -ne $p.Id) {exit 1}
 "#,$body)};
@@ -163,11 +225,27 @@ $t.Move(80,80)
 $t.Resize(420,580)
 Start-Sleep -Milliseconds 200
 $root.Current.BoundingRectangle.ToString()"#),
-                "calculator.seven" => calculator!(r#"$condition=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty,'num7Button')
-$b=$root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,$condition)
-if (!$b.Current.IsEnabled) {exit 1}
+                "calculator.seven" => calculator!(r#"function Find-Unique($id,$type) {
+    $condition=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty,$id)
+    $results=$root.FindAll([System.Windows.Automation.TreeScope]::Descendants,$condition)
+    if ($results.Count -ne 1) {throw 'Selector ambiguous'}
+    $e=$results[0]
+    if ($e.Current.ProcessId -ne $p.Id -or $e.Current.ControlType -ne $type -or $e.Current.IsPassword -or $e.Current.IsOffscreen -or !$e.Current.IsEnabled) {throw 'Unexpected control'}
+    $e
+}
+$root.SetFocus()
+$b=Find-Unique 'num7Button' ([System.Windows.Automation.ControlType]::Button)
+$d=Find-Unique 'CalculatorResults' ([System.Windows.Automation.ControlType]::Text)
+$before=$d.Current.Name
+if ([System.Windows.Automation.AutomationElement]::FocusedElement.Current.ProcessId -ne $p.Id -or $b.Current.AutomationId -cne 'num7Button') {exit 1}
 $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-'Invoke returned. Check the display.'"#),
+for ($i=0; $i -lt 8; $i++) {
+    Start-Sleep -Milliseconds 100
+    if ([System.Windows.Automation.AutomationElement]::FocusedElement.Current.ProcessId -ne $p.Id) {exit 1}
+    $after=$d.Current.Name
+    if ($after -cne $before -and $after.TrimEnd().EndsWith('7',[System.StringComparison]::Ordinal)) {'Calculator display change verified'; exit 0}
+}
+exit 1"#),
                 "app.list" => "Get-StartApps | Select-Object -First 300 -ExpandProperty Name",
                 "security.status" => "Get-NetFirewallProfile | Select-Object Name,Enabled | Out-String; Get-BitLockerVolume | Select-Object MountPoint,ProtectionStatus | Out-String",
                 _ => return Err("Unsupported action"),
@@ -209,6 +287,16 @@ mod tests {
             assert!(plan(platform, "app.open.editor; cmd", true).is_err());
             assert!(plan(platform, "shell", true).is_err());
         }
+    }
+    #[test]
+    fn gated_editor_actions() {
+        for id in ["editor.type.sample", "editor.scroll.next"] {
+            assert!(plan("macos", id, false).is_err());
+            assert!(plan("macos", id, true).is_ok());
+            assert!(plan("windows", id, true).is_err());
+        }
+        assert!(plan("macos", "editor.type.sample replacement", true).is_err());
+        assert!(plan("macos", "editor.scroll.next; shell", true).is_err());
     }
     #[test]
     fn unsupported() {
